@@ -42,7 +42,7 @@ class ScholarshipFilterTests(unittest.TestCase):
         connection = MagicMock()
         cursor = connection.cursor.return_value
         cursor.fetchone.side_effect = [
-            {'user_id': 1, 'organization_name': 'Provider'}, None, {'total': 0},
+            {'sponsor_id': 1},
             {'scholarship_id': 99, 'title': 'Award', 'study_level': 'Diploma', 'eligible_state': 'Johor'},
         ]
         connect.return_value = connection

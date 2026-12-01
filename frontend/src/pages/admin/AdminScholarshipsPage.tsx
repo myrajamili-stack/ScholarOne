@@ -19,6 +19,8 @@ type AdminScholarship = {
   category: string | null;
   eligibility_criteria: string | null;
   deadline: string | null;
+  deadline_at: string | null;
+  deadline_passed: boolean;
   funding_type: string | null;
   status: string;
   rejection_reason?: string | null;
@@ -76,14 +78,18 @@ function formatCurrency(value: number | string | null) {
   }).format(amount);
 }
 
-function formatDate(value: string | null) {
+function formatDeadline({ deadline, deadline_at }: AdminScholarship) {
+  const value = deadline_at || deadline;
   if (!value || Number.isNaN(new Date(value).getTime())) return "No deadline";
 
-  return new Intl.DateTimeFormat("en-MY", {
+  const label = new Intl.DateTimeFormat("en-MY", {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kuala_Lumpur",
+    ...(deadline_at && { hour: "numeric", minute: "2-digit" }),
   }).format(new Date(value));
+  return deadline_at ? `${label} (Malaysia time)` : label;
 }
 
 function providerKey(scholarship: AdminScholarship) {
@@ -131,6 +137,7 @@ export default function AdminScholarshipsPage() {
     approved: scholarships.filter((item) => normalizeStatus(item.status) === "approved").length,
     pending: scholarships.filter((item) => ["pending", "appeal_submitted"].includes(normalizeStatus(item.status))).length,
     rejected: scholarships.filter((item) => normalizeStatus(item.status) === "rejected").length,
+    expired: scholarships.filter((item) => item.deadline_passed).length,
   }), [scholarships]);
   const categories = [...new Set(scholarships.map((item) => item.category).filter((category): category is string => !!category))].sort();
   const providerOptions = [...new Map(scholarships.map((item) => [providerKey(item), { key: providerKey(item), name: item.organization_name }])).values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -138,7 +145,9 @@ export default function AdminScholarshipsPage() {
     const query = searchTerm.trim().toLowerCase();
     return scholarships.filter((scholarship) => {
       const status = normalizeStatus(scholarship.status);
-      const matchesTab = activeTab === "all" || (activeTab === "pending" ? ["pending", "appeal_submitted"].includes(status) : status === activeTab);
+      const matchesTab = activeTab === "expired"
+        ? scholarship.deadline_passed
+        : activeTab === "all" || (activeTab === "pending" ? ["pending", "appeal_submitted"].includes(status) : status === activeTab);
       const matchesStatus = statusFilter === "all" || status === statusFilter;
       const matchesCategory = categoryFilter === "all" || scholarship.category === categoryFilter;
       const matchesProvider = providerFilter === "all" || providerKey(scholarship) === providerFilter;
@@ -198,10 +207,32 @@ export default function AdminScholarshipsPage() {
     }
   }
 
+  async function deleteScholarship(scholarship: AdminScholarship) {
+    if (operationPending.current || !scholarship.deadline_passed) return;
+    if (!window.confirm(`Permanently delete "${scholarship.title}"? This cannot be undone.`)) return;
+
+    const id = scholarship.scholarship_id;
+    operationPending.current = true;
+    setIsSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      await api.delete(`/admin/scholarships/${id}`, { data: { confirm_scholarship_id: id } });
+      setScholarships((current) => current.filter((item) => item.scholarship_id !== id));
+      setSelectedIds((current) => new Set([...current].filter((selectedId) => selectedId !== id)));
+      setSuccess("Scholarship deleted.");
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to delete scholarship."));
+    } finally {
+      setIsSaving(false);
+      operationPending.current = false;
+    }
+  }
+
   function exportListings() {
     const items = selectedIds.size ? scholarships.filter((item) => selectedIds.has(item.scholarship_id)) : filteredScholarships;
     const rows = [["Scholarship ID", "Scholarship Title", "Provider", "Category", "Amount (MYR)", "Deadline", "Applications", "Status"],
-      ...items.map((item) => [item.scholarship_id, item.title, item.organization_name, item.category || "", item.amount ?? "", item.deadline || "", item.application_count, getStatusLabel(item.status)])];
+      ...items.map((item) => [item.scholarship_id, item.title, item.organization_name, item.category || "", item.amount ?? "", item.deadline_at || item.deadline || "", item.application_count, getStatusLabel(item.status)])];
     const csv = rows.map((row) => row.map((value) => {
       const text = String(value);
       const safe = /^\s*[=+@-]/.test(text) ? `'${text}` : text;
@@ -216,7 +247,7 @@ export default function AdminScholarshipsPage() {
   return <div className="admin-page aum-page asm-page">
     {error && <div className="admin-alert" role="alert">{error}</div>}
     {success && <div className="aum-success" role="status">{success}</div>}
-    <section className="adh-metrics" aria-label="Scholarship listing summary">{([
+    <section className="adh-metrics adh-metrics-accented" aria-label="Scholarship listing summary">{([
       { label: "Total Listings", value: summary.total_scholarships, note: "All provider submissions", icon: "layers", color: "purple" },
       { label: "Pending Review", value: summary.pending, note: summary.pending ? "Includes submitted appeals" : "No items to review", icon: "clock", color: "amber" },
       { label: "Approved", value: summary.approved, note: "Published and visible", icon: "appointment", color: "green" },
@@ -228,8 +259,10 @@ export default function AdminScholarshipsPage() {
         { id: "pending", label: "Pending Review", count: summary.pending, icon: "clock" },
         { id: "approved", label: "Approved", count: summary.approved, icon: "appointment" },
         { id: "rejected", label: "Rejected", count: summary.rejected, icon: "close" },
+        { id: "expired", label: "Expired", count: summary.expired, icon: "hourglass" },
       ] as const).map((tab) => <button type="button" key={tab.id} aria-pressed={activeTab === tab.id} onClick={() => { setActiveTab(tab.id); setStatusFilter("all"); setPage(1); }}><Icon name={tab.icon} />{tab.label} ({tab.count})</button>)}</div>
       </div>
+      <p className="asm-form-note" id="asm-delete-help">Delete is enabled after a recorded deadline has passed.</p>
       <div className="aum-filters asm-filters">
         <label className="aum-search"><Icon name="search" /><input type="search" aria-label="Search scholarships" placeholder="Search by scholarship title, provider, or category..." value={searchTerm} onChange={(event) => { setSearchTerm(event.target.value); setPage(1); }} /></label>
         <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }}><option value="all">All Categories</option>{categories.map((category) => <option key={category}>{category}</option>)}</select>
@@ -244,9 +277,12 @@ export default function AdminScholarshipsPage() {
         <td><input type="checkbox" aria-label={`Select ${scholarship.title}`} checked={selectedIds.has(scholarship.scholarship_id)} onChange={() => selectListing(scholarship.scholarship_id)} /></td>
         <td><button type="button" className="asm-title" onClick={() => openReview(scholarship)}>{scholarship.title}</button></td>
         <td><div className="asm-provider"><span>{getInitials(scholarship.organization_name)}</span><strong>{scholarship.organization_name}</strong></div></td>
-        <td><span className="asm-category">{scholarship.category || "Not stated"}</span></td><td className="asm-amount">{formatCurrency(scholarship.amount)}</td><td className="aum-date">{formatDate(scholarship.deadline)}</td>
+        <td><span className="asm-category">{scholarship.category || "Not stated"}</span></td><td className="asm-amount">{formatCurrency(scholarship.amount)}</td><td className="aum-date">{formatDeadline(scholarship)}</td>
         <td className="asm-count">{Number(scholarship.application_count || 0)}</td><td><span className={`admin-status-badge ${normalizeStatus(scholarship.status)}`}><i />{getStatusLabel(scholarship.status)}</span></td>
-        <td><button type="button" className="aum-outline asm-details" aria-label={`${["pending", "appeal_submitted"].includes(normalizeStatus(scholarship.status)) ? "Review" : "View"} details for ${scholarship.title}`} onClick={() => openReview(scholarship)}>{["pending", "appeal_submitted"].includes(normalizeStatus(scholarship.status)) ? "Review Details" : "View Details"}</button></td>
+        <td><div className="asm-listing-actions">
+          <button type="button" className="aum-outline asm-details" aria-label={`${["pending", "appeal_submitted"].includes(normalizeStatus(scholarship.status)) ? "Review" : "View"} details for ${scholarship.title}`} onClick={() => openReview(scholarship)}>{["pending", "appeal_submitted"].includes(normalizeStatus(scholarship.status)) ? "Review Details" : "View Details"}</button>
+          <button type="button" className="aum-outline asm-details asm-reject" aria-label={`Delete ${scholarship.title}`} aria-describedby={scholarship.deadline_passed ? undefined : "asm-delete-help"} disabled={isSaving || !scholarship.deadline_passed} onClick={() => void deleteScholarship(scholarship)}>Delete</button>
+        </div></td>
       </tr>)}{(isLoading || !visibleScholarships.length) && <tr><td colSpan={9} className="aum-empty">{isLoading ? "Loading scholarship listings…" : error ? "Scholarship records could not be loaded." : "No scholarships match your search or filters."}</td></tr>}</tbody></table></div>
         <footer className="aum-table-footer"><span>Showing {filteredScholarships.length ? (currentPage - 1) * pageSize + 1 : 0}–{Math.min(currentPage * pageSize, filteredScholarships.length)} of {filteredScholarships.length} listings</span><nav aria-label="Scholarship pagination">
           <button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</button>
@@ -261,7 +297,7 @@ export default function AdminScholarshipsPage() {
       {dialogError && <p className="aum-form-error" role="alert">{dialogError}</p>}
       {selectedScholarship && <div className="asm-review">
         <h3>{selectedScholarship.title}</h3><p>{selectedScholarship.organization_name}{selectedScholarship.sponsor_email ? ` · ${selectedScholarship.sponsor_email}` : ""}</p>
-        <dl><div><dt>Status</dt><dd>{getStatusLabel(selectedScholarship.status)}</dd></div><div><dt>Funding</dt><dd>{formatCurrency(selectedScholarship.amount)} · {selectedScholarship.funding_type || "Not stated"}</dd></div><div><dt>Deadline</dt><dd>{formatDate(selectedScholarship.deadline)}</dd></div><div><dt>Applications</dt><dd>{Number(selectedScholarship.application_count || 0)}</dd></div></dl>
+        <dl><div><dt>Status</dt><dd>{getStatusLabel(selectedScholarship.status)}</dd></div><div><dt>Funding</dt><dd>{formatCurrency(selectedScholarship.amount)} · {selectedScholarship.funding_type || "Not stated"}</dd></div><div><dt>Deadline</dt><dd>{formatDeadline(selectedScholarship)}</dd></div><div><dt>Applications</dt><dd>{Number(selectedScholarship.application_count || 0)}</dd></div></dl>
         {selectedScholarship.rejection_reason && <p><strong>Rejection reason:</strong> {selectedScholarship.rejection_reason}</p>}
         <h4>Description</h4><p className="asm-copy">{selectedScholarship.description || "No description added."}</p><h4>Eligibility</h4><p className="asm-copy">{selectedScholarship.eligibility_criteria || "No eligibility criteria added."}</p>
         {["pending", "appeal_submitted"].includes(normalizeStatus(selectedScholarship.status)) && <div className="asm-review-actions"><label>Rejection reason (required when rejecting)<textarea value={rejectionReason} maxLength={2000} onChange={event => setRejectionReason(event.target.value)} /></label>

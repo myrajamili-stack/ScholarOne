@@ -1,9 +1,10 @@
 .academic-pathways-page { display: grid; gap: 16px; }
 .academic-pathway-intro {
   display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); align-items: center;
-  min-height: 280px; padding: 20px 34px; border: 1px solid #fff; border-radius: 25px;
+  min-height: 275px; padding: 28px 34px; border: 1px solid #fff; border-radius: 24px;
+  overflow: hidden;
   color: #211448;
-  background: radial-gradient(ellipse at 18% 90%, #f9ecff, transparent 65%), linear-gradient(105deg, #f3e4ff, #ead5fa);
+  background: #f2e6ff url('/images/student-calendar-waves.png') center / cover no-repeat;
 }
 .academic-pathway-intro h1 {
   margin: 12px 0 10px; font-size: clamp(30px, 3vw, 44px); font-weight: 850;
@@ -21,7 +22,7 @@
   font-size: 14px; font-weight: 750; gap: 10px; margin-top: 16px;
   box-shadow: inset 0 -3px 0 #4914b438, 0 4px 10px #7c45c51a;
 }
-.academic-pathway-hero-art { position: relative; width: 100%; max-width: 620px; justify-self: end; }
+.academic-pathway-hero-art { position: relative; width: 100%; max-width: 480px; justify-self: end; }
 .academic-pathway-campus { display: block; width: 100%; height: auto; }
 .academic-pathway-books { position: absolute; width: 76%; height: auto; left: 0; bottom: 6%; }
 .academic-pathway-catalogue { scroll-margin-top: 16px; }
@@ -56,3 +57,39 @@
 .pathway-caution { padding: 16px; border-radius: 12px; background: #f1edfa; }
 .pathway-editor-stage { border: 1px solid #e0d6f1; border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
 .academic-pathway-dialog textarea { width: 100%; resize: vertical; min-height: 90px; }
+
+/* Keep the student directory consistent with the other student workspaces. */
+.academic-pathways-page { gap: 20px; color: #211448; }
+.academic-pathways-page :is(.academic-pathway-catalogue, .academic-pathway-recommendations) {
+  padding: 22px; border: 1px solid #e5d8fc; border-radius: 24px;
+  background: #ffffffcf; box-shadow: 0 4px 12px #7137d912;
+}
+.academic-pathway-section-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+.academic-pathway-section-heading > svg { width: 28px; height: 28px; flex-shrink: 0; color: #7934ef; }
+.academic-pathways-page .academic-pathway-section-heading h2 { margin: 0 0 5px; font-size: 21px; line-height: 1.25; font-weight: 800; }
+.academic-pathways-page .academic-pathway-section-heading p { margin: 0; font-size: 13px; line-height: 1.6; color: #74608e; }
+.academic-pathway-profile-hints { padding: 12px 16px; margin-bottom: 18px; background: #f5efff; border-radius: 14px; }
+.academic-pathways-page .academic-pathway-profile-hints p { margin: 3px 0; font-size: 13px; }
+.academic-pathways-page .academic-pathway-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.academic-pathways-page .academic-pathway-recommendations .academic-pathway-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.academic-pathways-page .academic-pathway-card { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: 20px; border-color: #e7dcfa; border-radius: 18px; background: linear-gradient(145deg, #fff, #fcf9ff); }
+.academic-pathways-page .academic-pathway-card h3 { margin: 14px 0 8px; font-size: 17px; line-height: 1.4; font-weight: 800; overflow-wrap: anywhere; }
+.academic-pathways-page .academic-pathway-card p { margin: 0 0 16px; font-size: 13px; line-height: 1.65; }
+.academic-pathways-page .academic-pathway-card h4 { margin: 0 0 5px; font-size: 13px; }
+.academic-pathways-page .academic-pathway-card ul { margin: 0 0 18px; padding-left: 18px; font-size: 13px; }
+.academic-pathways-page .academic-pathway-card li { margin: 6px 0; }
+.academic-pathways-page .ss-button { border: 0; cursor: pointer; font-family: inherit; text-decoration: none; line-height: 1.5; }
+.academic-pathways-page .academic-pathway-card .ss-button { margin-top: auto; width: 100%; white-space: normal; }
+.academic-pathways-page .ss-button:disabled { opacity: .6; cursor: wait; }
+.academic-pathways-page .academic-pathway-filters { padding: 16px; border: 1px solid #e9dff9; border-radius: 16px; background: #faf7ff; }
+.academic-pathways-page .academic-pathway-filters :is(input, select) { width: 100%; height: 42px; font-family: inherit; font-size: 13px; color: #36225d; }
+.academic-pathways-page .academic-pathway-filters button { min-height: 42px; }
+.academic-pathways-page .academic-pathway-catalogue > p { font-size: 13px; }
+@media (max-width: 1100px) {
+  .academic-pathways-page .academic-pathway-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 750px) {
+  .academic-pathways-page .academic-pathway-grid,
+  .academic-pathways-page .academic-pathway-recommendations .academic-pathway-grid { grid-template-columns: minmax(0, 1fr); }
+  .academic-pathways-page :is(.academic-pathway-catalogue, .academic-pathway-recommendations) { padding: 16px; }
+}

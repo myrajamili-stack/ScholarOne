@@ -119,6 +119,27 @@ class ProviderListingTests(unittest.TestCase):
 
 
 class ListingWorkflowTests(unittest.TestCase):
+    @patch('db.get_db_connection')
+    @patch('routes.sponsors.get_db_connection')
+    def test_approved_provider_can_submit_four_listings_without_plan_queries(self, connect, account_connect):
+        account_connect.return_value.cursor.return_value.__enter__.return_value.fetchone.return_value = {'status': 'active'}
+        client = create_app().test_client()
+        provider = {'Authorization': 'Bearer ' + issue_access_token({'user_id': 7, 'role': 'sponsor'})}
+        cursor = connect.return_value.cursor.return_value
+        for index in range(1, 5):
+            title = f'Award {index}'
+            cursor.fetchone.side_effect = [
+                {'sponsor_id': 7},
+                {'scholarship_id': index, 'title': title, 'status': 'pending'},
+            ]
+            response = client.post('/api/sponsors/7/scholarships', headers=provider, json={**payload(), 'title': title})
+            self.assertEqual(response.status_code, 201, response.json)
+            self.assertEqual(response.json['scholarship']['status'], 'pending')
+
+        queries = [call.args[0].lower() for call in cursor.execute.call_args_list]
+        self.assertFalse(any('subscription' in query or 'count(*)' in query for query in queries))
+        self.assertEqual(connect.return_value.commit.call_count, 4)
+
     def test_provider_submission_admin_review_application_and_unpublished_history(self):
         """Real Flask routes share an in-memory database double; no external writes."""
         state = {}
@@ -131,10 +152,6 @@ class ListingWorkflowTests(unittest.TestCase):
             row = None
             if sql.startswith('select s.sponsor_id from sponsor s'):
                 row = {'sponsor_id': 7}
-            elif sql.startswith('select coalesce( (select sp.scholarship_limit'):
-                row = None
-            elif sql.startswith('select count(*) as total from scholarship'):
-                row = {'total': len(state) > 0}
             elif sql.startswith('insert into scholarship ('):
                 keys = ('sponsor_id', 'title', 'description', 'amount', 'category', 'eligibility_criteria', 'deadline',
                         'funding_type', 'study_level', 'eligible_state')

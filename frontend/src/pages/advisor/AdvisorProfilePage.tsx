@@ -25,10 +25,29 @@ type Draft = {
 type Profile = Omit<Draft, "experience_years"> & {
     advisor_id: number;
     experience_years: number | null;
-    average_rating: number | string;
+    average_rating?: number | string | null;
+    review_count?: number;
     students_guided: number;
     has_availability: boolean;
 };
+async function withConsultationRating(profile: Profile, signal?: AbortSignal): Promise<Profile> {
+    if (typeof profile.review_count === "number") return profile;
+
+    // Older profile responses may still carry a preset rating. The dashboard aggregates student reviews.
+    try {
+        const { data } = await api.get<{
+            feedback: { total_reviews: number; average_rating: Profile["average_rating"] };
+        }>(`/advisors/${profile.advisor_id}/dashboard`, { signal, timeout: 8000 });
+        const { total_reviews, average_rating } = data.feedback;
+        if (total_reviews === 0) return { ...profile, review_count: 0, average_rating: null };
+        if (total_reviews > 0 && average_rating != null) {
+            return { ...profile, review_count: total_reviews, average_rating };
+        }
+    } catch {
+        // The profile remains usable if rating data cannot be verified.
+    }
+    return { ...profile, average_rating: undefined };
+}
 type Tab = "about" | "expertise" | "qualifications";
 const tabs: {
     id: Tab;
@@ -94,13 +113,17 @@ export default function AdvisorProfilePage() {
         let active = true;
         if (!userId)
             return;
-        api.get<Profile>(`/advisors/${userId}/profile`).then(({ data }) => { if (active) {
-            setProfile(data);
-            setDraft(toDraft(data));
-        } }).catch(e => { if (active)
+        const controller = new AbortController();
+        api.get<Profile>(`/advisors/${userId}/profile`, { signal: controller.signal }).then(async ({ data }) => {
+            const resolved = await withConsultationRating(data, controller.signal);
+            if (active) {
+                setProfile(resolved);
+                setDraft(toDraft(resolved));
+            }
+        }).catch(e => { if (active)
             setError(getApiErrorMessage(e, "Unable to load your profile.")); }).finally(() => { if (active)
             setLoading(false); });
-        return () => { active = false; };
+        return () => { active = false; controller.abort(); };
     }, [userId]);
     function selectTab(next: Tab) { setTab(next); }
     async function uploadPhoto(file?: File) {
@@ -139,7 +162,7 @@ export default function AdvisorProfilePage() {
         setSaving(true);
         try {
             const { data } = await api.put<Profile>(`/advisors/${userId}/profile`, { ...draft, experience_years: draft.experience_years === "" ? null : Number(draft.experience_years) });
-            setProfile(data);
+            setProfile(await withConsultationRating(data));
             setDraft(toDraft(data));
             const user = getStoredUser();
             if (user)
@@ -162,6 +185,8 @@ export default function AdvisorProfilePage() {
         return <div className="ap-page">{header}<section className="advisor-empty-state">Loading your profile…</section></div>;
     if (!profile || !draft)
         return <div className="ap-page">{header}<section className="advisor-empty-state" role="alert">{error || "Please sign in to view your profile."}<button onClick={() => window.location.reload()}>Try again</button></section></div>;
+    const rating = profile.review_count === 0 ? null : profile.average_rating;
+    const ratingText = rating === null ? "No ratings yet" : rating === undefined ? "Rating unavailable" : `${Number(rating).toFixed(1)} / 5`;
     const completion = [{ label: "Personal Information", done: !!(profile.full_name && profile.email && profile.institution && profile.professional_title), tab: "about" as Tab }, { label: "Expertise & Specialization", done: !!profile.specialization, tab: "expertise" as Tab }, { label: "Qualifications", done: !!profile.qualification, tab: "qualifications" as Tab }, { label: "Profile Introduction", done: !!profile.bio, tab: "about" as Tab }];
     const percent = completion.filter(item => item.done).length * 25;
     const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(profile));
@@ -175,7 +200,7 @@ export default function AdvisorProfilePage() {
     }
     return <div className="ap-page">
     {header}
-    <section className="ap-banner"><div className="ap-photo"><Avatar profile={profile} large/><button type="button" aria-label="Choose profile photo" disabled={saving || uploadingPhoto} onClick={() => photoInput.current?.click()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m8 5 2-3h4l2 3h5v16H3V5h5Z"/><circle cx="12" cy="12" r="4"/></svg></button></div><div className="ap-identity"><h2>{profile.full_name}</h2><span className="ap-role">{profile.professional_title || "Academic Advisor"}</span><p><AdvisorIcon name="graduation"/>{profile.specialization || "Add your specialization"}</p><p><AdvisorIcon name="home"/>{profile.institution || "Add your institution"}</p></div><Link to="/advisor/feedback" className="ap-stat"><AdvisorIcon name="star"/><div><strong>{Number(profile.average_rating).toFixed(1)} / 5</strong><span>Average Rating</span></div></Link><Link to="/advisor/students" className="ap-stat"><AdvisorIcon name="users"/><div><strong>{profile.students_guided}</strong><span>Students Guided</span></div></Link></section>
+    <section className="ap-banner"><div className="ap-photo"><Avatar profile={profile} large/><button type="button" aria-label="Choose profile photo" disabled={saving || uploadingPhoto} onClick={() => photoInput.current?.click()}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m8 5 2-3h4l2 3h5v16H3V5h5Z"/><circle cx="12" cy="12" r="4"/></svg></button></div><div className="ap-identity"><h2>{profile.full_name}</h2><span className="ap-role">{profile.professional_title || "Academic Advisor"}</span><p><AdvisorIcon name="graduation"/>{profile.specialization || "Add your specialization"}</p><p><AdvisorIcon name="home"/>{profile.institution || "Add your institution"}</p></div><Link to="/advisor/feedback" className="ap-stat"><AdvisorIcon name="star"/><div><strong className={rating == null ? "ap-rating-empty" : undefined}>{ratingText}</strong><span>Average Rating</span></div></Link><Link to="/advisor/students" className="ap-stat"><AdvisorIcon name="users"/><div><strong>{profile.students_guided}</strong><span>Students Guided</span></div></Link></section>
     <div className="ap-tabs" role="tablist" aria-label="Profile sections">{tabs.map((item, index) => <button key={item.id} id={`ap-tab-${item.id}`} role="tab" aria-selected={tab === item.id} aria-controls={`ap-panel-${item.id}`} tabIndex={tab === item.id ? 0 : -1} className={tab === item.id ? "active" : ""} onClick={() => selectTab(item.id)} onKeyDown={event => { let next: number; if (event.key === "ArrowRight")
         next = (index + 1) % tabs.length;
     else if (event.key === "ArrowLeft")

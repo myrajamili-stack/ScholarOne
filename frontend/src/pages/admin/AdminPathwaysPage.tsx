@@ -79,7 +79,6 @@ export default function AdminPathwaysPage() {
   const selectedQuiz = details && "quiz_id" in details ? details : null;
   const selectedProgression = selectedPathway ? records.pathways.find(record => String(record.pathway_id) === selectedPathway.id) as AcademicPathway | undefined : undefined;
   return <div className="admin-page aum-page apw-page">
-    <button className="aum-primary" type="button" onClick={() => setEditorId(null)}>Create Academic Pathway</button>
     {editorId !== undefined && <AdminPathwayEditor pathwayId={editorId} onClose={() => setEditorId(undefined)} onSaved={() => { setEditorId(undefined); setError(""); setRevision(value => value + 1); }} />}
     {error && <p className="admin-alert" role="alert">{error}</p>}
     <section className="adh-metrics" aria-label="Academic pathway summary">{([
@@ -92,9 +91,32 @@ export default function AdminPathwaysPage() {
       { id: "pathways", name: "Pathways", count: pathways.length, icon: "layers" }, { id: "quizzes", name: "Quizzes", count: records.quizzes.length, icon: "quiz" }, { id: "pending", name: "Pending Review", count: waiting.length, icon: "clock" },
     ] as const).map(item => <button type="button" key={item.id} aria-pressed={tab === item.id} onClick={() => changeTab(item.id)}><Icon name={item.icon} />{item.name} ({item.count})</button>)}</div>
     <div className="apw-columns">
-      <section className="adh-panel apw-directory"><header className="apw-directory-heading"><div><h2>{tab === "pathways" ? "Academic Pathway Directory" : tab === "pending" ? "Quizzes Pending Review" : "Advisor Quiz Directory"}</h2><p>{tab === "pathways" ? "Academic pathway options and quizzes linked through their answer outcomes." : "Monitor advisor-created quiz content and publication status."}</p></div><label className="aum-search"><Icon name="search" /><input type="search" aria-label="Search pathway directory" placeholder={tab === "pathways" ? "Search pathway name..." : "Search quiz or advisor..."} value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></label></header>
+      <section className="adh-panel apw-directory">
+        <header className="apw-directory-heading">
+          <div>
+            <h2>{tab === "pathways" ? "Academic Pathway Directory" : tab === "pending" ? "Quizzes Pending Review" : "Advisor Quiz Directory"}</h2>
+            <p>{tab === "pathways" ? "Manage academic pathways that advisors can link to quiz outcomes." : "Academic advisors create quizzes. Use this view to monitor their content and publication status."}</p>
+          </div>
+          <div className="apw-directory-controls">
+            <label className="aum-search">
+              <Icon name="search" />
+              <input type="search" aria-label={tab === "pathways" ? "Search pathways" : "Search advisor quizzes"} placeholder={tab === "pathways" ? "Search pathway name..." : "Search quiz or advisor..."} value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+            </label>
+            {tab === "pathways" && <button className="aum-primary" type="button" onClick={() => setEditorId(null)}>Create Academic Pathway</button>}
+          </div>
+        </header>
         <div className="aum-table-panel"><div className="aum-table-scroll"><table className="aum-table apw-table"><thead><tr>{tab === "pathways" ? <><th>Pathway Name</th><th>Related Quizzes</th><th>Status</th><th>Last Updated</th></> : <><th>Quiz / Advisor</th><th>Questions</th><th>Status</th><th>Created On</th></>}<th>Action</th></tr></thead><tbody>
-          {tab === "pathways" ? filteredPathways.slice(start, start + 4).map(item => <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.quizzes.length}</td><td><span className={`admin-status-badge ${item.status}`}><i />{label(item.status)}</span></td><td className="aum-date">{dateLabel(item.updated)}</td><td><button className="aum-outline apw-details" type="button" aria-label={`View pathway ${item.name}`} onClick={() => openDetails(item)}>View Details</button> <button type="button" className="aum-outline" onClick={() => setEditorId(Number(item.id))}>Edit</button> <button type="button" className="aum-outline" disabled={deletingId !== null} onClick={() => void deletePathway(item)}>{deletingId === item.id ? "Deleting?" : "Delete"}</button></td></tr>) : filteredQuizzes.slice(start, start + 4).map(item => <tr key={item.quiz_id}><td><strong>{item.title || "Untitled Quiz"}</strong><small>By {item.advisor_name || "Academic Advisor"}</small></td><td>{item.question_count}</td><td><span className={`admin-status-badge ${normalize(item.status)}`}><i />{label(item.status)}</span></td><td className="aum-date">{dateLabel(item.created_at)}</td><td><button className="aum-outline apw-details" type="button" aria-label={`View quiz ${item.title}`} onClick={() => openDetails(item)}>View Details</button></td></tr>)}
+          {tab === "pathways" ? filteredPathways.slice(start, start + 4).map(item => <tr key={item.id}>
+            <td><strong>{item.name}</strong></td>
+            <td>{item.quizzes.length}</td>
+            <td><span className={`admin-status-badge ${item.status}`}><i />{label(item.status)}</span></td>
+            <td className="aum-date">{dateLabel(item.updated)}</td>
+            <td><div className="apw-actions">
+              <button className="aum-outline" type="button" aria-label={`View pathway ${item.name}`} onClick={() => openDetails(item)}>View Details</button>
+              <button className="aum-outline" type="button" onClick={() => setEditorId(Number(item.id))}>Edit</button>
+              <button className="aum-outline apw-delete" type="button" aria-busy={deletingId === item.id} disabled={deletingId !== null} onClick={() => void deletePathway(item)}>Delete</button>
+            </div></td>
+          </tr>) : filteredQuizzes.slice(start, start + 4).map(item => <tr key={item.quiz_id}><td><strong>{item.title || "Untitled Quiz"}</strong><small>By {item.advisor_name || "Academic Advisor"}</small></td><td>{item.question_count}</td><td><span className={`admin-status-badge ${normalize(item.status)}`}><i />{label(item.status)}</span></td><td className="aum-date">{dateLabel(item.created_at)}</td><td><button className="aum-outline apw-details" type="button" aria-label={`View quiz ${item.title}`} onClick={() => openDetails(item)}>View Details</button></td></tr>)}
           {(loading || !total) && <tr><td colSpan={5} className="aum-empty">{loading ? "Loading academic records…" : error ? "Academic records could not be loaded." : query ? "No records match your search." : tab === "pending" ? "No quizzes are currently awaiting review." : tab === "pathways" ? "No academic pathways have been added yet." : "No advisor quizzes have been created yet."}</td></tr>}
         </tbody></table></div><footer className="aum-table-footer"><span>Showing {total ? start + 1 : 0}–{Math.min(start + 4, total)} of {total} {tab === "pathways" ? "pathways" : "quizzes"}</span><nav aria-label="Academic pathway pagination"><button type="button" aria-label="Previous page" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</button>{Array.from({ length: pageCount }, (_, i) => i + 1).filter(n => n === 1 || n === pageCount || Math.abs(n - currentPage) <= 1).map((n, i, numbers) => <span key={n}>{i > 0 && n - numbers[i - 1] > 1 && <span className="aum-page-gap">…</span>}<button type="button" aria-label={`Page ${n}`} aria-current={currentPage === n ? "page" : undefined} onClick={() => setPage(n)}>{n}</button></span>)}<button type="button" aria-label="Next page" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>›</button></nav></footer></div>
       </section>

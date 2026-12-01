@@ -11,7 +11,6 @@ const adminNavItems = [
   { label: "Scholarships", path: "/admin/scholarships", icon: "layers" },
   { label: "Applications", path: "/admin/applications", icon: "quiz" },
   { label: "Academic Pathways", path: "/admin/pathways", icon: "graduation" },
-  { label: "Subscription Management", path: "/admin/subscriptions", icon: "layers" },
   { label: "Reports & Statistics", path: "/admin/reports", icon: "chart" },
   { label: "System Settings", path: "/admin/settings", icon: "settings" },
   { label: "Audit Logs", path: "/admin/audit-logs", icon: "clock" },
@@ -30,18 +29,17 @@ function AdminSidebar() {
   const displayName = user?.full_name || "Administrator";
 
   return (
-    <aside className="admin-sidebar">
+    <aside className="admin-sidebar portal-sidebar">
       <div className="admin-brand">
-        <NavLink to="/admin/dashboard" className="admin-logo">
-          <span className="adh-brand-cap"><Icon name="graduation" /></span>
-          {brand.platform_name === "ScholarOne" ? <>Scholar<span>One</span></> : brand.platform_name}
+        <NavLink to="/admin/dashboard" className="admin-logo portal-sidebar-logo">
+          {brand.platform_name === "ScholarOne" ? <>Scholar<span className="portal-sidebar-word-accent">One</span></> : brand.platform_name}
         </NavLink>
         <p>{brand.platform_tagline}</p>
       </div>
 
       <p className="admin-role-label">Administrator</p>
 
-      <nav className="admin-nav" aria-label="Administrator navigation">
+      <nav className="admin-nav portal-sidebar-nav" aria-label="Administrator navigation">
         {adminNavItems.map((item) => (
           <NavLink key={item.path} to={item.path} className={({ isActive }) => `admin-nav-link${isActive ? " active" : ""}`}>
             <span><Icon name={item.icon} /></span>
@@ -50,7 +48,7 @@ function AdminSidebar() {
         ))}
       </nav>
 
-      <div className="admin-user-card">
+      <div className="admin-user-card portal-sidebar-footer">
         <div className="admin-avatar small">{getInitials(displayName)}</div>
         <div>
           <strong>{displayName}</strong>

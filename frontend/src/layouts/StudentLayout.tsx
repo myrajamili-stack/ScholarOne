@@ -7,10 +7,11 @@ import ScholarshipReminderAlert from "../components/ScholarshipReminderAlert";
 
 function StudentLayout() {
   const pathname = useLocation().pathname.replace(/\/$/, "");
+  const isPathwayQuiz = pathname === "/pathway-quiz" || pathname.startsWith("/pathway-quiz/");
   const isMessages = pathname === "/messages";
 
   return (
-    <ScholarshipRemindersProvider><main className={`dashboard-shell${isMessages ? " messages-shell" : ""}${["/dashboard", "/pathway-quiz", "/appointments", "/calendar", "/profile", "/settings", "/messages", "/scholarships"].includes(pathname) ? " student-success-shell" : ""}${pathname === "/pathway-quiz" ? " student-pathway-shell" : ""}`}>
+    <ScholarshipRemindersProvider><main className={`dashboard-shell${isMessages ? " messages-shell" : ""}${["/dashboard", "/academic-pathways", "/pathway-quiz", "/appointments", "/calendar", "/profile", "/settings", "/messages", "/scholarships"].includes(pathname) || isPathwayQuiz || pathname.startsWith("/appointments/book/") ? " student-success-shell" : ""}${isPathwayQuiz ? " student-pathway-shell" : ""}`}>
       <StudentSidebar />
 
       <section className="main-area">

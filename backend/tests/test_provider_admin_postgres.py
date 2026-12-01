@@ -1,16 +1,12 @@
 """Opt-in integration tests against an isolated local PostgreSQL fixture schema."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
-import hashlib
-import hmac
-import json
+from datetime import datetime, timedelta
 import os
 from pathlib import Path
 from threading import Barrier
-import time
 from unittest import TestCase, skipUnless
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 from uuid import uuid4
 
 from psycopg2 import connect, sql
@@ -30,17 +26,13 @@ BASE_SCHEMA = """
 create table app_user (user_id bigserial primary key, full_name text, email text unique, password text,
     phone_number text, profile_picture text, role text, status text, created_at timestamptz default now());
 create table sponsor (sponsor_id bigint primary key references app_user, organization_name text, organization_type text,
-    website text, subscription_status text);
+    website text);
 create table student (student_id bigint primary key references app_user, field_of_study text,
     date_of_birth date, gender text, nationality text, education_level text, cgpa numeric, university text);
 create table advisor (advisor_id bigint primary key references app_user, specialization text,
     qualification text, experience_years integer, average_rating numeric, institution text,
     professional_title text, bio text);
 create table review (review_id bigserial primary key, advisor_id bigint references advisor, rating integer);
-create table subscription_plan (plan_id bigserial primary key, plan_name text, price numeric,
-    scholarship_limit integer, duration_month integer, benefits jsonb, is_active boolean default true);
-create table subscription (subscription_id bigserial primary key, sponsor_id bigint references sponsor,
-    plan_id bigint references subscription_plan, start_date timestamp, end_date timestamp, subscription_status text);
 create table scholarship (scholarship_id bigserial primary key, sponsor_id bigint references sponsor, title text,
     description text, amount numeric, category text, eligibility_criteria text, deadline date, funding_type text,
     study_level text, eligible_state text, import_metadata jsonb, status text, created_at timestamptz default now());
@@ -55,8 +47,6 @@ insert into app_user (full_name,email,role,status) values
     ('Staging Student','student@example.invalid','student','active'),
     ('Second Student','second@example.invalid','student','active');
 insert into student (student_id,field_of_study) values (2,'Computing'), (3,'Business');
-insert into subscription_plan (plan_name,price,scholarship_limit,duration_month)
-    values ('Free',0,1,1), ('Growth',49,4,1);
 """
 
 
@@ -72,7 +62,7 @@ class ProviderAdminPostgresTests(TestCase):
         self.addCleanup(self.drop_fixture)
         self.enterContext(patch("db.DATABASE_URL", make_dsn(DSN, options=f"-c search_path={self.schema}")))
         self.execute(BASE_SCHEMA)
-        for name in ("20261113_stripe_billing.sql", "20261120_provider_workflows.sql", "20261120_notification_delivery.sql",
+        for name in ("20261120_provider_workflows.sql", "20261120_notification_delivery.sql",
                      "20261124_login_rate_limit.sql", "20261124090100_platform_configuration_access.sql"):
             self.execute((MIGRATIONS / name).read_text(encoding="utf-8"))
         self.app = create_app()
@@ -426,11 +416,28 @@ class ProviderAdminPostgresTests(TestCase):
             return {"Authorization": "Bearer " + response.json["access_token"]}
 
         def rating(client, advisor_id, headers):
-            response = client.get(f"/api/advisors/{advisor_id}/dashboard", headers=headers)
+            path = f"/api/advisors/{advisor_id}"
+            response = client.get(f"{path}/dashboard", headers=headers)
             self.assertEqual(response.status_code, 200, response.json)
             self.assertEqual(response.json["summary"]["average_rating"], response.json["feedback"]["average_rating"])
             value = response.json["summary"]["average_rating"]
-            return (None if value is None else float(value), response.json["feedback"]["total_reviews"])
+            count = response.json["feedback"]["total_reviews"]
+
+            profile = client.get(f"{path}/profile", headers=headers)
+            guided = client.get(f"{path}/students", headers=headers)
+            feedback = client.get(f"{path}/feedback", headers=headers)
+            directory = client.get("/api/advisors", headers=student)
+            for result in (profile, guided, feedback, directory):
+                self.assertEqual(result.status_code, 200, result.json)
+            public_advisor = next(row for row in directory.json if row["advisor_id"] == advisor_id)
+            self.assertEqual(profile.json["average_rating"], value)
+            self.assertEqual(profile.json["review_count"], count)
+            self.assertEqual(guided.json["summary"]["average_rating"], value)
+            self.assertEqual(public_advisor["average_rating"], value)
+            self.assertEqual(guided.json["summary"]["review_count"], count)
+            self.assertEqual(feedback.json["summary"]["total_reviews"], count)
+            self.assertEqual(float(feedback.json["summary"]["average_rating"]), float(value or 0))
+            return (None if value is None else float(value), count)
 
         student = login(self.client, "student@example.invalid")
         other_student = login(self.client, "second@example.invalid")
@@ -502,108 +509,23 @@ class ProviderAdminPostgresTests(TestCase):
         self.execute("delete from review where review_id = %s", (review_ids[2],))
         self.assertEqual(rating(self.client, advisor_a, first), (4.5, 2))
 
-    def test_payment_reconciliation_and_concurrent_listing_quota(self):
-        # An active legacy paid-plan row is deliberately missing Stripe payment evidence.
-        self.execute("insert into subscription (sponsor_id,plan_id,subscription_status) values (%s,2,'active')", (self.sponsor_id,))
-        start = Barrier(2, timeout=5)
+    def test_provider_can_submit_listings_without_billing_schema(self):
+        identifiers = []
+        for index in range(4):
+            response = self.post_listing(f'Listing {index + 1}')
+            self.assertEqual(response.status_code, 201, response.json)
+            listing = response.json["scholarship"]
+            self.assertEqual(listing["status"], "pending")
+            identifiers.append(listing["scholarship_id"])
+        self.assertEqual(len(set(identifiers)), 4)
 
-        def submit(title):
-            start.wait()
-            with self.app.test_client() as client:
-                return client.post(self.root + "/scholarships", headers=self.provider, json=self.listing(title)).status_code
-
-        with ThreadPoolExecutor(2) as pool:
-            self.assertEqual(sorted(pool.map(submit, ["Concurrent A", "Concurrent B"])), [201, 403])
-        self.assertEqual(self.execute("select count(*) as count from scholarship")[0]["count"], 1)
-        self.execute("update sponsor set stripe_customer_id='cus_fixture' where sponsor_id=%s", (self.sponsor_id,))
-
-        now = datetime.now(timezone.utc)
-        gateway = MagicMock()
-        subscription = {"id": "sub_fixture", "customer": "cus_fixture", "livemode": False, "status": "active",
-                        "cancel_at_period_end": False, "created": int(now.timestamp()),
-                        "items": {"data": [{"current_period_start": int((now - timedelta(seconds=1)).timestamp()),
-                                           "current_period_end": int((now + timedelta(days=30)).timestamp()),
-                                           "price": {"id": "price_fixture", "currency": "myr", "unit_amount": 4900,
-                                                     "recurring": {"interval": "month"}, "metadata": {"plan_id": "2"}}}]},
-                        "latest_invoice": {"id": "in_fixture", "created": int(now.timestamp()), "status": "open",
-                                           "currency": "myr", "amount_due": 4900}}
-        gateway.v1.subscriptions.retrieve.return_value = subscription
-        gateway.v1.subscriptions.list.return_value.data = [subscription]
-        secret = "whsec_local_fixture"
-        with (patch("routes.billing.stripe_client", return_value=gateway),
-              patch.dict(os.environ, {"STRIPE_WEBHOOK_SECRET": secret})):
-            self.assertEqual(self.client.post(self.root + "/billing/refresh", headers=self.provider).status_code, 200)
-            self.assertEqual(self.post_listing("Unpaid plan").status_code, 403)
-            subscription["latest_invoice"].update(status="paid", amount_paid=4900, status_transitions={"paid_at": int(now.timestamp())})
-            event = json.dumps({"id": "evt_fixture", "livemode": False, "type": "invoice.paid",
-                                "data": {"object": {"id": "in_fixture", "subscription": "sub_fixture"}}}).encode()
-            stamp = str(int(time.time()))
-            signature = hmac.new(secret.encode(), stamp.encode() + b"." + event, hashlib.sha256).hexdigest()
-            for _ in range(2):
-                result = self.client.post("/api/billing/stripe/webhook", data=event,
-                                          headers={"Stripe-Signature": f"t={stamp},v1={signature}"})
-                self.assertEqual(result.status_code, 200, result.json)
-            allowed = self.post_listing("Paid plan")
-            self.assertEqual(allowed.status_code, 201, allowed.json)
-            subscription["cancel_at_period_end"] = True
-            self.assertEqual(self.client.post(self.root + "/billing/refresh", headers=self.provider).status_code, 200)
-            self.assertEqual(self.post_listing("Scheduled cancellation").status_code, 201)
-            self.execute("update subscription set end_date=(now() at time zone 'UTC')-interval '1 second' where stripe_subscription_id='sub_fixture'")
-            self.assertEqual(self.post_listing("Expired period").status_code, 403)
-            subscription["status"] = "canceled"
-            self.assertEqual(self.client.post(self.root + "/billing/refresh", headers=self.provider).status_code, 200)
-            self.assertEqual(self.post_listing("Cancelled plan").status_code, 403)
-        self.assertEqual(self.execute("select count(*) as count from subscription_payment")[0]["count"], 1)
-        report = self.client.get("/api/admin/reports", headers=self.admin)
-        self.assertEqual(report.status_code, 200, report.json)
-        self.assertEqual(report.json["active_subscriptions"], 0)
-        self.assertEqual(report.json["payments"]["revenue_by_currency"], [{"currency": "myr", "amount": "49.00", "invoice_count": 1}])
-
-    def test_settings_show_only_current_entitled_plan_after_new_login(self):
-        plan = self.execute("""insert into subscription_plan(plan_name,price,scholarship_limit,duration_month)
-            values ('Professional',99,10,1) returning plan_id""")[0]["plan_id"]
-        password = "FixtureEntitlementPassword"
-        hashed = generate_password_hash(password)
-        emails = ("provider@example.invalid", "professional@example.invalid", "no-active@example.invalid")
-        provider_ids = [self.sponsor_id]
-        self.execute("update app_user set password=%s where user_id=%s", (hashed, self.sponsor_id))
-        for email in emails[1:]:
-            uid = self.execute("""insert into app_user(full_name,email,password,role,status)
-                values ('Fixture provider',%s,%s,'sponsor','active') returning user_id""", (email, hashed))[0]["user_id"]
-            self.execute("insert into sponsor(sponsor_id) values (%s)", (uid,))
-            provider_ids.append(uid)
-        free, professional, none = provider_ids
-        self.execute("update sponsor set subscription_status='professional' where sponsor_id in (%s,%s,%s)",
-                     (free, professional, none))
-        self.execute("""insert into subscription(sponsor_id,plan_id,subscription_status,start_date,end_date,
-                                  stripe_subscription_id,stripe_status,payment_status)
-            values (%s,1,'active',null,null,null,null,null),
-                   (%s,%s,'active',null,null,null,null,null),
-                   (%s,1,'active',null,null,null,null,null),
-                   (%s,%s,'active',(now() at time zone 'UTC') - interval '1 day',(now() at time zone 'UTC') + interval '1 day',
-                        'sub_fixture_professional','active','paid'),
-                   (%s,1,'cancelled',null,null,null,null,null),
-                   (%s,%s,'active',null,null,null,null,null)
-        """, (free,free,plan,professional,professional,plan,none,none,plan))
-        for i, (uid, email, expected) in enumerate(zip(provider_ids, emails, ("Free", "Professional", None))):
-            existing = self.headers(uid, "sponsor")
-            for client in (self.client, self.app.test_client()):
-                login = client.post("/api/auth/login", json={"email":email,"password":password})
-                self.assertEqual(login.status_code, 200)
-                headers = {"Authorization":"Bearer "+login.json["access_token"]}
-                settings = client.get(f"/api/sponsors/{uid}/settings", headers=headers)
-                self.assertEqual(settings.status_code, 200, settings.json)
-                self.assertEqual(settings.json["subscription_plan_name"], expected)
-                self.assertEqual(settings.headers["Cache-Control"], "no-store")
-                if expected:
-                    subscriptions = client.get(f"/api/sponsors/{uid}/subscriptions", headers=headers)
-                    self.assertEqual(subscriptions.json["current_subscription"]["plan_name"], expected)
-                dashboard = client.get(f"/api/sponsors/{uid}/dashboard", headers=headers)
-                self.assertEqual(dashboard.status_code, 200, dashboard.json)
-                self.assertEqual(dashboard.json["subscription"]["plan_name"], expected or "Free")
-            other = provider_ids[(i+1)%len(provider_ids)]
-            for suffix in ("settings", "subscriptions"):
-                self.assertEqual(self.client.get(f"/api/sponsors/{other}/{suffix}", headers=existing).status_code, 403)
+        dashboard = self.client.get(self.root + "/dashboard", headers=self.provider)
+        self.assertEqual(dashboard.status_code, 200, dashboard.json)
+        self.assertEqual(dashboard.json["summary"]["pending_scholarships"], 4)
+        self.assertNotIn("subscription", dashboard.json)
+        settings = self.client.get(self.root + "/settings", headers=self.provider)
+        self.assertEqual(settings.status_code, 200, settings.json)
+        self.assertNotIn("subscription_plan_name", settings.json)
 
     def test_provider_moderation_views_application_audit_and_reports(self):
         created = self.post_listing("Staging award")

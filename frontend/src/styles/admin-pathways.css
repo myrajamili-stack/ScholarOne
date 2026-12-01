@@ -10,15 +10,22 @@
 .apw-tabs button { padding: 12px 25px; }
 .apw-columns { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(310px,1fr); gap: 18px; align-items: start; }
 .apw-directory { min-width: 0; }
-.apw-directory-heading { display: flex; align-items: center; gap: 20px; justify-content: space-between; margin-bottom: 18px; }
+.apw-directory-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; justify-content: space-between; margin-bottom: 18px; }
+.apw-directory-controls { display: flex; flex-wrap: wrap; gap: 10px; max-width: 100%; }
 .apw-directory-heading h2 { font-size: 19px; font-weight: 800; margin: 0 0 5px; }
 .apw-directory-heading p { font-size: 12px; color: #6c528b; margin: 0; }
-.apw-directory-heading .aum-search { min-width: 190px; max-width: 235px; }
+.apw-directory-controls .aum-search { flex: 1 1 190px; min-width: 0; max-width: 235px; }
+.apw-directory-controls .aum-search input { min-width: 0; }
 .apw-table { min-width: 625px; }
 .apw-table th,.apw-table td { padding: 15px 10px; }
 .apw-table td:first-child { min-width: 170px; width: auto; }
 .apw-table small { display: block; font-size: 11px; color: #795b92; margin-top: 3px; }
 .apw-details { padding: 6px 11px; border-radius: 18px; font-size: 11px; }
+.apw-actions { display: inline-flex; align-items: center; gap: 6px; }
+.apw-actions .aum-outline { min-height: 32px; padding: 5px 9px; border-radius: 9px; font-size: 11px; line-height: 1.2; }
+.apw-actions .apw-delete { border-color: #e9b3c4; color: #a62443; background: #fff4f8; }
+.apw-actions .apw-delete:disabled { opacity: .55; cursor: not-allowed; }
+.apw-actions .apw-delete[aria-busy="true"] { cursor: progress; }
 .apw-page .admin-status-badge.active,.apw-page .admin-status-badge.published { background: #e2f7de; color: #218134; }
 .apw-page .admin-status-badge.pending,.apw-page .admin-status-badge.pending_review,.apw-page .admin-status-badge.submitted { background: #fff0ce; color: #9b6013; }
 .apw-page .admin-status-badge.draft { background: #eee8f3; color: #756385; }
@@ -45,4 +52,4 @@
 .apw-related { display: flex; justify-content: space-between; gap: 12px; width: 100%; border: 1px solid #e1cff8; border-radius: 10px; padding: 12px; margin-top: 9px; text-align: left; color: #6b29bd; background: #faf5ff; font-size: 13px; }
 .apw-detail-note { color: #806595; }
 @media(max-width:1250px) { .apw-columns { grid-template-columns: minmax(0,1fr); } .apw-aside { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media(max-width:700px) { .apw-hero { min-height: 370px; } .apw-hero > div { max-width: 100%; } .apw-hero::before { background-size: auto 145px; background-position: right bottom; } .apw-tabs { width: 100%; } .apw-tabs button { padding: 10px 13px; } .apw-aside { grid-template-columns: minmax(0,1fr); } .apw-directory-heading { flex-wrap: wrap; } .apw-directory-heading .aum-search { width: 100%; max-width: none; } }
+@media(max-width:700px) { .apw-hero { min-height: 370px; } .apw-hero > div { max-width: 100%; } .apw-hero::before { background-size: auto 145px; background-position: right bottom; } .apw-tabs { width: 100%; } .apw-tabs button { padding: 10px 13px; } .apw-aside { grid-template-columns: minmax(0,1fr); } .apw-directory-controls { width: 100%; } .apw-directory-controls .aum-search { max-width: none; } }

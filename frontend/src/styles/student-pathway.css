@@ -141,3 +141,15 @@
 .advisor-quiz-result details { margin: 22px 0; }
 .advisor-quiz-result li { line-height: 1.7; margin: 12px 0; }
 .advisor-likert-navigation { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.spq-assessment-page { display: grid; gap: 18px; min-width: 0; color: #211448; }
+.spq-assessment-header { padding: 4px 0 8px; }
+.spq-assessment-header a, .spq-assessment-return { color: #7135d5; font-weight: 700; text-decoration: none; }
+.spq-assessment-header h1 { margin: 14px 0 6px; font-size: clamp(25px, 3vw, 36px); font-weight: 800; outline: none; }
+.spq-assessment-header p { margin: 0; color: #64507f; }
+.spq-assessment-page .advisor-student-quiz { margin-top: 0; }
+.spq-assessment-return { justify-self: start; padding: 10px 0; }
+.spq-assessment-page a:focus-visible { outline: 3px solid #a87ce8; outline-offset: 3px; }
+@media (max-width: 650px) {
+  .spq-assessment-page .career-assessment, .spq-assessment-page .advisor-student-quiz { padding: 18px 14px; }
+}

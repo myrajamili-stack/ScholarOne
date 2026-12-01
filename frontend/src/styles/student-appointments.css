@@ -60,15 +60,7 @@
 .sa-advisor-actions .ss-button svg { width: 15px; height: 15px; }
 .student-appointments .sa-text-button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: #7130d4; padding: 0; font-size: 11px; font-weight: 750; }
 .sa-text-button svg { width: 15px; height: 15px; }
-.sa-side-column { display: grid; gap: 17px; }
-.sa-booking-banner { position: relative; min-height: 184px; padding: 24px; overflow: hidden; border-radius: 23px; color: #fff; background: linear-gradient(110deg, #a46aff, #6841df); box-shadow: 0 5px 10px #7335bf20; }
-.sa-booking-banner > div { position: relative; z-index: 1; width: 68%; }
-.sa-booking-banner h2 { display: flex; gap: 9px; align-items: center; }
-.sa-booking-banner h2 svg { width: 25px; height: 25px; flex-shrink: 0; }
-.sa-booking-banner p { margin-top: 10px; font-size: 12px; line-height: 1.6; color: #f9eeff; }
-.sa-booking-banner button { display: inline-flex; align-items: center; gap: 9px; margin-top: 14px; padding: 9px 16px; border: 0; border-radius: 12px; background: #fff; color: #6a2aca; font-size: 13px; font-weight: 750; box-shadow: 0 4px 7px #461c9b20; }
-.sa-booking-banner button svg { width: 17px; height: 17px; }
-.sa-banner-calendar { position: absolute; right: 8px; bottom: 10px; width: 32%; height: 150px; }
+.sa-side-column { display: grid; align-content: start; gap: 17px; }
 .sa-upcoming .sa-heading { align-items: center; flex-wrap: wrap; gap: 8px; }
 .sa-upcoming .sa-heading h2 { flex: 1; }
 .sa-upcoming-row { display: grid; grid-template-columns: 53px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 15px 12px; border: 1px solid #e7dbff; border-radius: 19px; background: #fcf9ff; margin-top: 10px; }
@@ -88,8 +80,10 @@
 .sa-error { color: #ad3155; background: #fff2f5; }
 .sa-booking { position: relative; scroll-margin-top: 20px; padding: 26px; }
 .sa-booking[hidden] { display: none; }
-.sa-close-booking { position: absolute; right: 17px; top: 16px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; color: #6939aa; background: #f2e9ff; }
-.sa-booking h2 { padding-right: 40px; margin-bottom: 12px; }
+.sa-booking-page { width: 100%; max-width: 1100px; margin-inline: auto; }
+.sa-back-link { justify-self: start; color: #7130d4; text-decoration: none; font-size: 14px; font-weight: 700; padding: 8px 0; }
+.sa-back-link:hover { text-decoration: underline; }
+.sa-booking h2 { margin-bottom: 12px; }
 .sa-booking > p { color: #705b8a; line-height: 1.6; font-size: 13px; margin: 8px 0; }
 .sa-booking .appointment-date-label { font-size: 13px; color: #4a3168; }
 .sa-booking input, .sa-booking textarea { width: 100%; padding: 11px 13px; font: inherit; color: #342149; background: #fffcff; border: 1px solid #dfd1f2; border-radius: 11px; }
@@ -108,12 +102,11 @@
 .sa-details-dialog::backdrop { background: #23123a66; }
 .sa-details-dialog header { display: flex; gap: 15px; align-items: center; justify-content: space-between; }
 .sa-details-dialog h2 { font-size: 21px; font-weight: 800; }
-.sa-details-dialog header button { display: grid; place-items: center; border: 0; width: 30px; height: 30px; border-radius: 50%; background: #eee2ff; color: #6c3aa6; }
+.sa-details-dialog header button { display: grid; place-items: center; flex-shrink: 0; padding: 0; border: 0; width: 30px; height: 30px; border-radius: 50%; background: #eee2ff; color: #6c3aa6; }
 .sa-details-dialog dl { margin: 20px 0; font-size: 13px; }
 .sa-details-dialog dt { margin-top: 14px; color: #8a6ca2; font-size: 11px; }
 .sa-details-dialog dd { margin: 5px 0 0; overflow-wrap: anywhere; }
 .sa-details-dialog > button { border: 0; }
-.sa-sidebar-art { width: 100%; height: 185px; margin-top: auto; padding-top: 25px; }
 .student-appointments button:focus-visible, .sa-directory:focus-visible, .sa-history:focus-visible, .sa-booking:focus-visible { outline: 3px solid #b88ce7; outline-offset: 3px; }
 @media (max-width: 1200px) {
   .sa-summary article { padding: 12px; gap: 10px; }
@@ -160,6 +153,5 @@
   .sa-booking-banner > div { width: 72%; }
   .sa-booking { padding: 20px; }
   .sa-heading h2 { font-size: 18px; }
-  .sa-sidebar-art { display: none; }
   .sa-history-list article { gap: 10px; }
 }

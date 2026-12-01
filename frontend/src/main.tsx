@@ -8,6 +8,7 @@ import App from './App.tsx'
 import AboutPage from './pages/AboutPage'
 import RoleSelectionPage from './pages/RoleSelectionPage'
 import './styles/home.css'
+import './styles/portal-sidebar.css'
 import Icon from './components/advisor/AdvisorIcon'
 
 

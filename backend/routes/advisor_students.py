@@ -3,7 +3,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta
 from flask import Blueprint, jsonify, request, current_app
 from advisor_scheduling import read_schedule, available_slots, malaysia_now
-from appointment_workflows import appointment_notifications
+from appointment_workflows import CONSULTATION_REVIEWS, appointment_notifications
 from db import get_db_connection
 from responses import error_response
 from security import advisor_access_required
@@ -45,9 +45,8 @@ def guided_students(advisor_id):
                         'appointment_status':(student.pop('latest_status') or 'pending').lower(),
                         'duration_minutes':student.pop('latest_duration') or 30,
                         'consultation_topic':student.pop('latest_topic') or ''}
-                cursor.execute('''SELECT coalesce((SELECT round(avg(rating),1) FROM review WHERE advisor_id=%s),
-                    (SELECT average_rating FROM advisor WHERE advisor_id=%s),0) AS average_rating,
-                    (SELECT count(*) FROM review WHERE advisor_id=%s) AS review_count''',(advisor_id,advisor_id,advisor_id))
+                cursor.execute(f'''SELECT round(avg(r.rating),1) AS average_rating, count(*) AS review_count
+                    FROM {CONSULTATION_REVIEWS} WHERE r.advisor_id=%s''', (advisor_id,))
                 ratings=dict(cursor.fetchone())
         return jsonify(students=students,summary={'total_guided':len(students),
             'active_consultations':sum(row['active_count'] for row in students),

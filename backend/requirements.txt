@@ -12,5 +12,3 @@ tzdata==2026.6
 Werkzeug==3.1.8
 zipp==3.23.1
 Pillow==11.3.0
-
-stripe==17.0.0

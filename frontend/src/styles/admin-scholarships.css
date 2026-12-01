@@ -1,11 +1,4 @@
 .asm-hero::before { background-image: url('/images/sponsor-dashboard-hero.png'); background-size: auto 95%; background-position: 96% center; mask-image: none; }
-.asm-page .adh-metric.amber { background: linear-gradient(120deg, #fffaff, #fff5e7); border-color: #f3dec6; }
-.asm-page .adh-metric.green { background: linear-gradient(120deg, #fffaff, #f0f8ec); }
-.asm-page .adh-metric.pink { background: linear-gradient(120deg, #fffaff, #fff0f6); border-color: #edcfea; }
-.asm-page .adh-metric.pink .adh-icon { background: #ffe0ee; color: #eb3a72; }
-.asm-page .adh-metric.green small { background: #e5f7d9; color: #257c32; }
-.asm-page .adh-metric.amber small { background: #fff0cd; color: #995d16; }
-.asm-page .adh-metric.pink small { background: #ffdeeb; color: #b02a53; }
 .asm-filters { grid-template-columns: minmax(220px, 2fr) minmax(120px, .8fr) minmax(130px, .9fr) minmax(130px, .85fr) auto; gap: 14px; }
 .asm-table { min-width: 1040px; }
 .asm-table th, .asm-table td { padding-left: 10px; padding-right: 10px; }
@@ -17,7 +10,9 @@
 .asm-category { display: inline-block; padding: 4px 10px; color: #7234b7; border-radius: 15px; background: #eee0ff; font-size: 11px; min-width: 70px; text-align: center; }
 .asm-amount { white-space: nowrap; }
 .asm-count { text-align: center; }
-.asm-details { border-radius: 18px; padding: 6px 11px; font-size: 11px; }
+.asm-listing-actions { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr); gap: 6px; }
+.asm-details { min-height: 32px; border-radius: 18px; padding: 6px 11px; font-size: 11px; }
+.asm-listing-actions button:disabled { opacity: .55; cursor: not-allowed; }
 .asm-page .admin-status-badge.approved { background: #e2f7de; color: #218134; }
 .asm-page .admin-status-badge.rejected { background: #ffe3ee; color: #b72a4f; }
 .asm-page .admin-status-badge.pending, .asm-page .admin-status-badge.appeal_submitted { background: #fff0ce; color: #9b6013; }

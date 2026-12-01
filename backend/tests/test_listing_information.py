@@ -81,7 +81,7 @@ class ListingInformationTests(unittest.TestCase):
     def test_submission_persists_information_without_schema_changes(self, connect, account_connect):
         account_connect.return_value.cursor.return_value.__enter__.return_value.fetchone.return_value = {'status': 'active'}
         cursor = connect.return_value.cursor.return_value
-        cursor.fetchone.side_effect = [{'user_id': 7}, None, {'total': 0}, {'scholarship_id': 99, 'title': 'Award', 'status': 'pending'}]
+        cursor.fetchone.side_effect = [{'sponsor_id': 7}, {'scholarship_id': 99, 'title': 'Award', 'status': 'pending'}]
         headers = {'Authorization': 'Bearer ' + issue_access_token({'user_id': 7, 'role': 'sponsor'})}
         response = create_app().test_client().post('/api/sponsors/7/scholarships', headers=headers, json=self.payload())
         self.assertEqual(response.status_code, 201, response.json)

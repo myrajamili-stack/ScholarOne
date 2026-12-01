@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const browser = process.argv[2] || process.env.SCHOLARONE_TEST_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -31,7 +32,7 @@ const draftApiOrigin = 'http://127.0.0.1:5501';
 if (useQuizFixture) assert.ok(process.env.SCHOLARONE_FIXTURE_ADVISOR_TOKEN, 'An isolated advisor session is required');
 if (appaMode) assert.ok(process.env.SCHOLARONE_FIXTURE_STUDENT_TOKEN, 'An isolated student session is required');
 const quizSubmissionsMode = process.argv.includes('--quiz-submissions');
-const pathwayRecords = pathwayMode || pathwayAdminMode ? JSON.parse(execFileSync('backend/.venv/Scripts/python.exe', ['-B', '-c', 'import sys,json;sys.path.insert(0,"backend");from pathway_seed import starter_pathways;print(json.dumps(starter_pathways()))'], { encoding: 'utf8' })).map((row, i) => ({ ...row, pathway_id: i + 1 })) : [];
+const pathwayRecords = pathwayMode || pathwayAdminMode ? JSON.parse(execFileSync(existsSync('backend/venv/bin/python') ? 'backend/venv/bin/python' : 'backend/.venv/Scripts/python.exe', ['-B', '-c', 'import sys,json;sys.path.insert(0,"backend");from pathway_seed import starter_pathways;print(json.dumps(starter_pathways()))'], { encoding: 'utf8' })).map((row, i) => ({ ...row, pathway_id: i + 1 })) : [];
 assert.ok(['localhost', '127.0.0.1'].includes(new URL(origin).hostname), 'Use a local test server');
 const artifacts = path.resolve('.tmp/browser-scholarships', `${path.basename(browser)}-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
@@ -66,10 +67,9 @@ try {
     organization_name: 'Test Foundation', funding_type, study_levels: ['Diploma'], eligible_states: ['Johor'],
     deadline: '2099-12-31', intake_status: 'open', status: 'approved', amount: 1000,
     description: 'Original description', eligibility_criteria: 'Test eligibility', created_at: `2026-01-0${index + 1}` }));
-  const adminPlans=[{plan_id:1,plan_name:'Free',price:0,scholarship_limit:3,duration_month:1,benefits:[],is_active:true}];
   let adminStudent={user_id:12,full_name:'Test Student',email:'test@example.invalid',phone_number:'+60123456789',role:'student',status:'active',created_at:'2026-01-01',cgpa:'3.00',date_of_birth:'2000-01-01',education_level:'Diploma'};
   let appointmentReview = null;
-  const likertConfig = likertMode ? JSON.parse(execFileSync('backend/.venv/Scripts/python.exe', ['-B', '-c',
+  const likertConfig = likertMode ? JSON.parse(execFileSync(existsSync('backend/venv/bin/python') ? 'backend/venv/bin/python' : 'backend/.venv/Scripts/python.exe', ['-B', '-c',
     'import json,sys;sys.path.insert(0,"backend");from likert_assessments import builder_config;print(json.dumps(builder_config()))'], { encoding: 'utf8' })) : null;
   let likertQuiz = null, likertAttempt = null;
   let likertTemplateRequests = 0;
@@ -132,7 +132,6 @@ try {
   let providerListing = { ...fixtures[0], opening_date: '2099-10-01', category: 'General', source_url: 'https://example.com/programme',
     description: 'Original description\n\nRepayment Conditions:\nRepay after graduation.',
     deadline_status: 'dated', eligibility_criteria: 'Minimum CGPA: 3.20 unless specified otherwise.', amount_note: 'RM1000 per year.' };
-  let settingsPlan = "Free";
   const call = (method, params = {}) => new Promise((resolve, reject) => {
     if (launchError) { reject(launchError); return; }
     const id = ++sequence;
@@ -197,7 +196,7 @@ try {
     } else if (notificationBellsMode && url.pathname === '/api/messages/conversations') {
       data = { conversations: [], unread_count: 2 };
     } else if (notificationBellsMode && url.pathname === '/api/sponsors/13/dashboard') {
-      data = { sponsor: { organization_name: 'Test organization' }, summary: {}, subscription: { plan_name: 'Free' },
+      data = { sponsor: { organization_name: 'Test organization' }, summary: {},
         scholarships: [], application_trend: [], notifications: [] };
     } else if (notificationBellsMode && url.pathname === '/api/admin/dashboard') {
       data = { summary: { users: {}, scholarships: {}, applications: {} }, recent_users: [], recent_scholarships: [] };
@@ -226,12 +225,8 @@ try {
       if(request.method==='OPTIONS') data={};
       else if(url.pathname==='/api/admin/users/12' && request.method==='PATCH') {writeRequests++; adminStudent={...adminStudent,...JSON.parse(request.postData)};data={user:adminStudent};}
       else if(url.pathname==='/api/admin/users') data={summary:{total_users:1,students:1,sponsors:0,advisors:0,admins:0,active_users:1,restricted_users:0},users:[adminStudent]};
-      else if(url.pathname==='/api/admin/dashboard') data={summary:{users:{},scholarships:{},applications:{},appointments:7,subscriptions:0,academic_pathways:0,quizzes:0,reports:0},recent_users:[],recent_scholarships:[]};
-      else if(url.pathname==='/api/admin/subscription-plans' && request.method==='POST') {writeRequests++; const plan={...JSON.parse(request.postData),plan_id:9,is_active:true};adminPlans.push(plan);data={plan};status=201;}
-      else if(url.pathname==='/api/admin/subscription-plans/9/availability') {writeRequests++;Object.assign(adminPlans[1],JSON.parse(request.postData));data={plan:adminPlans[1]};}
-      else if(url.pathname==='/api/admin/subscription-plans/9' && request.method==='PATCH') {writeRequests++;Object.assign(adminPlans[1],JSON.parse(request.postData));data={plan:adminPlans[1]};}
-      else if(url.pathname==='/api/admin/subscriptions') data={subscriptions:[],providers:[],plans:adminPlans,monthly_revenue:49,payments_enabled:false,payments:[]};
-      else if(url.pathname==='/api/admin/reports') data={roles:[],categories:[],statuses:[],trend:[],scholarships:[],active_subscriptions:3,generated_at:'2026-11-20T00:00:00Z',start:null,end:null,payments:{revenue_by_currency:[{currency:'myr',amount:'49.00',invoice_count:1}],payment_statuses:[{label:'paid',count:1}],payment_trend:[{month:'2026-11',currency:'myr',amount:'49.00'}],legacy_paid_records:13,marked_active_legacy_records:3}};
+      else if(url.pathname==='/api/admin/dashboard') data={summary:{users:{},scholarships:{},applications:{},appointments:7,academic_pathways:0,quizzes:0,reports:0},recent_users:[],recent_scholarships:[]};
+      else if(url.pathname==='/api/admin/reports') data={roles:[{label:'student',count:3}],categories:[],statuses:[],trend:[],scholarships:[],generated_at:'2026-11-20T00:00:00Z',start:null,end:null};
     }
     else if (providerResubmitMode && url.pathname === '/api/auth/login' && request.method==='POST') {
       status = 403;
@@ -272,9 +267,14 @@ try {
       else if (url.pathname === '/api/appointments/2/review') {
         if (request.method === 'POST') { writeRequests++; appointmentReview = { review_id: 9, ...JSON.parse(request.postData) }; status = 201; }
         data = { review: appointmentReview };
-      } else if (url.pathname === '/api/advisors/11/appointments') data = { appointments: bookingRows, summary: { pending: 1, confirmed: 0, completed: 1, total: 3 } };
+      } else if (url.pathname === '/api/advisors/11/availability') data = {date:'2099-12-30',searched_next:true,slot_minutes:45,published:true,availability:[],blocked_dates:[],slots:['2099-12-30T09:00:00']};
+      else if (url.pathname === '/api/advisors/11/appointments' && request.method === 'POST') {
+        const payload=JSON.parse(request.postData); assert.equal(payload.appointment_datetime,'2099-12-30T09:00:00'); assert.equal(payload.slot_minutes,45);
+        data={appointment_id:10,advisor_name:'Test Advisor',duration_minutes:45,appointment_datetime:'2099-12-30T09:00:00+08:00',appointment_status:'pending'}; bookingRows.push(data); status=201;
+      }
+      else if (url.pathname === '/api/advisors/11/appointments') data = { appointments: bookingRows, summary: { pending: 1, confirmed: 0, completed: 1, total: 3 } };
       else if (url.pathname === '/api/advisors/my-appointments') data = bookingRows;
-      else if (url.pathname === '/api/advisors') data = [];
+      else if (url.pathname === '/api/advisors') data = [{advisor_id:11,full_name:'Test Advisor',specialization:'Study planning'}];
     }
     else if (likertMode) {
       if (request.method === 'OPTIONS') data = {};
@@ -358,10 +358,13 @@ try {
     }
     else if (providerMode) {
       if (request.method === 'OPTIONS') data = {};
+      else if (providerSettingsMode && url.pathname === '/api/sponsors/11/dashboard') data = {
+        summary: {total_scholarships: 4, active_scholarships: 2, total_applications: 1, total_views: 5},
+        scholarships: [], application_trend: [], notifications: [],
+      };
       else if (providerSettingsMode && url.pathname === '/api/sponsors/11/settings') data = {
         sponsor: {sponsor_id:11, full_name:'Test Provider', organization_name:'Fixture Foundation',
-          email:'provider@example.invalid', status:'active', subscription_status:'professional'},
-        subscription_plan_name: settingsPlan,
+          email:'provider@example.invalid', status:'active'},
       };
       else if (url.pathname === '/api/sponsors/11/statistics') {
         const lifecycle = url.searchParams.get('lifecycle');
@@ -839,6 +842,23 @@ try {
     assert.equal(await evaluate(`document.querySelector('.ss-progress .ss-ring strong').textContent`), '30%');
     assert.equal(await evaluate(`!!document.querySelector('.ss-hero .ss-explore') && document.querySelectorAll('.ss-action-grid a').length === 4`), true);
     assert.equal(await evaluate(`document.querySelector('.ss-side-column .ss-quiz a').getAttribute('href')`), '/pathway-quiz');
+    const compactQuiz = () => evaluate(`(() => {
+      const card = document.querySelector('.ss-quiz');
+      const content = card.firstElementChild.getBoundingClientRect();
+      return card.getBoundingClientRect().height < Math.max(content.height, 125) + 60;
+    })()`);
+    assert.equal(await compactQuiz(), true, 'quiz card should fit its content');
+    await evaluate(`window.dispatchEvent(new CustomEvent('scholarone-profile-updated', {detail: {
+      full_name:'Test Student', email:'test@example.invalid', phone_number:'0123456789',
+      date_of_birth:'2000-01-01', gender:'Female', nationality:'Malaysian',
+      education_level:'Diploma', field_of_study:'Computing', university:'Test University', cgpa:3.5
+    }}))`);
+    await until(() => evaluate(`!document.querySelector('.ss-progress')`), 'completed profile hides progress card');
+    assert.equal(await compactQuiz(), true, 'quiz stays compact after hiding progress');
+    await evaluate(`window.dispatchEvent(new CustomEvent('scholarone-profile-updated', {detail: {
+      full_name:'Test Student', email:'test@example.invalid', education_level:'Diploma'
+    }}))`);
+    await until(() => evaluate(`!!document.querySelector('.ss-progress')`), 'incomplete profile shows progress again');
     assert.equal(await evaluate(`document.querySelector('.ss-recommendation-context').open`), false);
     assert.equal(await evaluate(`document.querySelector('.ss-recommendation-header h3 a').getAttribute('href')`), '/scholarships?listing=1');
     assert.match(await recommendationsText(), /Potentially eligible/);
@@ -895,24 +915,17 @@ try {
     await fill('input[name="cgpa"]','3.75'); await fill('input[name="nationality"]','Malaysian'); await click('Save Information');
     await until(()=>adminStudent.cgpa==='3.75','profile update');
     await call('Page.navigate',{url:origin+'/admin/subscriptions'});
-    await until(()=>evaluate(`document.body.textContent.includes('Plan Configuration')`),'subscription management');
-    await click('Plan Configuration'); await click('Create Subscription Plan');
-    await fill('input[name="plan_name"]','Browser Plan'); await fill('input[name="price"]','29.00'); await click('Save Configuration');
-    await until(()=>adminPlans.length===2,'plan created');
-    await until(()=>evaluate(`document.querySelector('.asu-plan-grid')?.textContent.includes('Browser Plan')`),'plan visible');
-    await click('Archive Plan'); await until(()=>adminPlans[1].is_active===false,'archive plan');
-    await until(()=>evaluate(`document.body.textContent.includes('Restore Plan')`),'restore offered');
-    await click('Restore Plan'); await until(()=>adminPlans[1].is_active===true,'restore plan');
+    await until(()=>evaluate(`location.pathname === '/admin/dashboard'`),'old admin subscription bookmark redirects');
+    assert.equal(await evaluate(`!!document.querySelector('a[href="/admin/subscriptions"]')`), false);
     await call('Page.navigate',{url:origin+'/admin/reports'});
-    await until(()=>evaluate(`!!document.querySelector('.arp-period')`),'payment reports');
-    await click('Subscription Reports');
-    assert.equal(await evaluate(`document.body.textContent.includes('49.00') && document.body.textContent.includes('13 legacy paid-plan records')`),true);
+    await until(()=>evaluate(`!!document.querySelector('.arp-period')`),'admin reports');
+    assert.equal(await evaluate(`document.body.textContent.includes('Subscription Reports')`), false);
     await evaluate(`(()=>{const original=URL.createObjectURL;URL.createObjectURL=blob=>{blob.text().then(text=>window.__reportCSV=text);return original(blob)};HTMLAnchorElement.prototype.click=function(){};})()`);
     await click('Export CSV');
-    await until(()=>evaluate(`window.__reportCSV?.includes('Recorded paid invoices') && window.__reportCSV.includes('myr') && window.__reportCSV.includes('49.00')`),'payment CSV contents');
+    await until(()=>evaluate(`window.__reportCSV?.includes('"Users","Students","3"') && !window.__reportCSV.includes('Recorded paid invoices')`),'platform CSV contents');
     await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     assert.equal(await evaluate(`document.documentElement.scrollWidth<=innerWidth+1`),true,'Admin reports fit mobile');
-    assert.deepEqual(errors,[]);console.log(`PASS ${path.basename(browser)}: admin profile editing, plan creation/archive/restore, payment report and CSV; APIs mocked.`);
+    assert.deepEqual(errors,[]);console.log(`PASS ${path.basename(browser)}: admin profile editing, retired subscription bookmark, report and CSV; APIs mocked.`);
   } else if (providerStatsMode || providerResubmitMode) {
     await call('Page.navigate',{url:origin+(providerStatsMode?'/sponsor/statistics':'/sponsor-login')});
     if (providerStatsMode) {
@@ -1023,6 +1036,26 @@ try {
       await openDetails(1);
       await until(() => evaluate(`document.querySelector('dialog[open]')?.textContent.includes('Your rating: 5 / 5')`), 'saved review reload');
       await click('Done'); assert.equal(writeRequests, 2);
+      assert.equal(await evaluate(`!!document.querySelector('.sa-booking')`), false, 'Booking form is absent from overview');
+      await click('Book Now');
+      await until(() => evaluate(`location.pathname==='/appointments/book/11' && document.querySelectorAll('.appointment-slots button').length===1`), 'separate booking page');
+      assert.equal(await evaluate(`!!document.querySelector('.sa-hero') || !!document.querySelector('.sa-history')`), false);
+      assert.equal(await evaluate(`window.scrollY`), 0, 'Booking page starts at the top');
+      await call('Page.reload');
+      await until(() => evaluate(`document.querySelectorAll('.appointment-slots button').length===1`), 'booking survives reload');
+      await click('09:00'); await click('Book Appointment');
+      await until(() => evaluate(`location.pathname==='/appointments' && document.querySelector('.sa-success')?.textContent.includes('Appointment booked')`), 'booking confirmation on overview');
+      await until(() => evaluate(`document.querySelectorAll('.sa-history-list button').length===4`), 'new booking appears in history');
+      await call('Page.navigate', {url:origin+'/appointments?advisor=11'});
+      await until(() => evaluate(`location.pathname==='/appointments/book/11' && document.querySelectorAll('.appointment-slots button').length===1`), 'legacy advisor links redirect');
+      await call('Emulation.setDeviceMetricsOverride', {width:390,height:844,deviceScaleFactor:1,mobile:true});
+      assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth+1`), true, 'Booking fits mobile');
+      await call('Emulation.setDeviceMetricsOverride', {width:1440,height:1000,deviceScaleFactor:1,mobile:false});
+      await call('Page.navigate', {url:origin+'/appointments/book/999'});
+      await until(() => evaluate(`document.querySelector('.sa-error')?.textContent.includes('advisor is unavailable')`), 'missing advisor is handled');
+      await evaluate(`document.querySelector('.sa-back-link').click()`);
+      await until(() => evaluate(`location.pathname==='/appointments' && !!document.querySelector('.sa-history')`), 'back to appointments');
+
     }
     await evaluate(`document.querySelector('.account-notifications summary').click()`);
     await until(() => evaluate(`document.querySelector('.account-notifications')?.textContent.includes('Appointment booking requested.')`), 'notification menu');
@@ -1041,7 +1074,7 @@ try {
     await call('Emulation.setDeviceMetricsOverride', { width:390, height:844, deviceScaleFactor:1, mobile:true });
     assert.equal(await evaluate(`document.documentElement.scrollWidth <= innerWidth+1`), true, 'Appointments fit mobile');
     assert.deepEqual(errors, []);
-    console.log(`PASS ${path.basename(browser)}: ${advisorAppointmentMode ? 'advisor mandatory rejection reason' : 'student rejection, cancellation, review save/reload'} and notifications; API writes mocked.`);
+    console.log(`PASS ${path.basename(browser)}: ${advisorAppointmentMode ? 'advisor mandatory rejection reason' : 'student booking page navigation/save/reload, legacy links, missing advisors, cancellation and reviews'} and notifications; API writes mocked.`);
   } else if (appaMode) {
     const title = 'Academic Pathway Preference Assessment';
     const fill = (id, value) => evaluate(`(() => {
@@ -1330,6 +1363,23 @@ try {
       assert.equal(await evaluate(`document.querySelector('dialog[open]').textContent.includes('Technical study')`), true);
       assert.equal(writeRequests, 0);
     } else {
+      await until(() => evaluate(`!!document.querySelector('.spq-available')`), 'quiz overview');
+      assert.equal(await evaluate(`!!document.querySelector('.career-assessment')`), false, 'Overview does not embed questions');
+      await evaluate(`window.scrollTo(0, document.body.scrollHeight)`);
+      await click('Start Quiz');
+      await until(() => evaluate(`location.pathname === '/pathway-quiz/career-assessment' && !!document.querySelector('.assessment-question input')`), 'dedicated career assessment');
+      assert.equal(await evaluate(`scrollY`), 0, 'Assessment opens at the top');
+      assert.equal(await evaluate(`document.querySelector('.nav-list a.active')?.getAttribute('href')`), '/pathway-quiz');
+      await evaluate(`document.querySelector('.assessment-question input').click()`);
+      await until(() => evaluate(`document.querySelector('.assessment-step').textContent.includes('1/35')`), 'answer selected');
+      await call('Page.reload');
+      await sleep(300);
+      await until(() => evaluate(`document.querySelector('.spq-assessment-header a') && document.querySelector('.assessment-step')?.textContent.includes('1/35')`), 'draft restored after reload');
+      await evaluate(`document.querySelector('.spq-assessment-header a').click()`);
+      await until(() => evaluate(`location.pathname === '/pathway-quiz' && document.querySelector('.spq-start')?.textContent.includes('Continue Your Quiz')`), 'continue action');
+      await click('Continue Your Quiz');
+      await until(() => evaluate(`document.querySelector('.assessment-question input')?.checked`), 'draft restored after navigation');
+      await evaluate(`document.querySelector('.spq-assessment-header a').click()`);
       await until(() => evaluate(`document.body.textContent.includes('Take Quiz / View Results')`), 'advisor quiz offered');
       await click('Take Quiz / View Results');
       await until(() => evaluate(`document.querySelectorAll('.advisor-quiz-questions input[type=radio]').length===4`), 'quiz questions');
@@ -1347,8 +1397,7 @@ try {
       await click('Submit Quiz and Save Results');
       await until(() => evaluate(`document.querySelector('.advisor-quiz-result')?.textContent.includes('Computing')`), 'saved quiz result');
       await call('Page.reload');
-      await until(() => evaluate(`document.body.textContent.includes('View Saved Result')`), 'saved results after reload');
-      await click('View Saved Result');
+      await sleep(300);
       await until(() => evaluate(`document.querySelector('.advisor-quiz-result')?.textContent.includes('Computing')`), 'restored quiz result');
       assert.ok(await evaluate(`document.querySelector('.advisor-quiz-result a')?.href.includes('/academic-pathways')`));
       await click('Retake Quiz');
@@ -1408,8 +1457,10 @@ try {
           page.querySelector('.academic-pathway-intro h1').textContent === 'Academic Pathways' &&
           page.querySelector('.academic-pathway-hero-badge svg') &&
           page.querySelector('.academic-pathway-hero-copy p').textContent === 'Explore qualifications, discover study routes, and plan your next academic journey.' &&
-          page.firstElementChild.nextElementSibling.classList.contains('academic-pathway-catalogue');
-      })()`), true, 'The hero stays above the catalogue');
+          page.firstElementChild.nextElementSibling.classList.contains('academic-pathway-recommendations') &&
+          !!document.querySelector('.student-success-shell .sidebar') &&
+          page.querySelector('.academic-pathway-recommendations').compareDocumentPosition(page.querySelector('.academic-pathway-catalogue')) === Node.DOCUMENT_POSITION_FOLLOWING;
+      })()`), true, 'Recommendations are visible below the hero and above the directory in the shared student layout');
       await until(() => evaluate(`(() => {
         const images = [...document.querySelectorAll('.academic-pathway-hero-art img')];
         return images.length === 2 && images.every(image => image.complete && image.naturalWidth > 0);
@@ -1424,9 +1475,7 @@ try {
         .map(card => [card.querySelector('h3').innerText, card.querySelector('.pathway-tag').innerText, card.querySelector('p').innerText])`);
       assert.deepEqual(cards, pathwayRecords.map(row => [row.title, `${row.field} · ${row.level}`, row.description]));
       assert.equal(await evaluate(`!!document.querySelector('.pathway-flow')`), false);
-      await evaluate(`document.querySelector('.academic-pathway-recommendations summary').click()`);
-      assert.equal(await evaluate(`document.querySelector('.academic-pathway-recommendations[open]').innerText.includes('saved Investigative interests')`), true);
-      await evaluate(`document.querySelector('.academic-pathway-recommendations summary').click()`);
+      assert.equal(await evaluate(`document.querySelector('.academic-pathway-recommendations').innerText.includes('saved Investigative interests')`), true);
       await fill('Search pathways', 'software');
       await until(() => evaluate(`document.querySelector('.academic-pathway-catalogue')?.textContent.includes('1 of 7 pathways')`), 'pathway search');
       await fill('Field', 'Computing'); await fill('Destination level', 'Undergraduate');
@@ -1467,13 +1516,14 @@ try {
     assert.deepEqual(errors, []);
     console.log(`PASS ${path.basename(browser)}: ${pathwayAdminMode ? 'admin create/edit/delete' : 'pathway search, filters, assessment reasons, progression, next steps and mobile layout'}; all API responses mocked.`);
   } else if (providerSettingsMode) {
-    for (const [plan,expected] of [['Free','Free Plan'],['Professional','Professional Plan'],[null,'Free Plan'],['University Plan','University Plan']]) {
-      settingsPlan = plan;
-      await call('Page.navigate', {url: origin+'/sponsor/settings'});
-      await until(() => evaluate(`document.querySelector('.sponsor-settings-security-panel .sponsor-security-list > div:last-child strong')?.textContent === ${JSON.stringify(expected)}`), expected);
-    }
+    await call('Page.navigate', {url: origin+'/sponsor/subscriptions'});
+    await until(() => evaluate(`location.pathname === '/sponsor/dashboard' && !!document.querySelector('.sponsor-hero-action[href="/sponsor/add-scholarship"]')`), 'provider bookmark redirects to listing dashboard');
+    assert.equal(await evaluate(`!!document.querySelector('a[href="/sponsor/subscriptions"]')`), false);
+    await call('Page.navigate', {url: origin+'/sponsor/settings'});
+    await until(() => evaluate(`!!document.querySelector('.sponsor-settings-security-panel')`), 'provider settings loaded');
+    assert.equal(await evaluate(`/Auto renewal|Plan preferences|Subscription/i.test(document.querySelector('.sponsor-page').textContent)`), false);
     assert.deepEqual(errors, []);
-    console.log('PASS provider settings renders current plan, custom name, and no active subscription across page loads; APIs mocked.');
+    console.log('PASS provider dashboard, retired subscription bookmark, and settings without billing; APIs mocked.');
   } else if (providerMode) {
     await call('Page.navigate', { url: `${origin}/sponsor/scholarships` });
     await until(() => evaluate(`!!document.querySelector('a[href="/sponsor/add-scholarship?edit=1"]')`), 'provider edit action');

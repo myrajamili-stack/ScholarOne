@@ -47,7 +47,6 @@ function moduleName(log: AuditLog) {
   const words = actionWords(log.action);
   if (words.some(word => ["scholarship", "scholarships", "appeal"].includes(word))) return "Scholarships";
   if (words.some(word => ["application", "applications"].includes(word))) return "Applications";
-  if (words.some(word => ["subscription", "plan", "payment"].includes(word))) return "Subscription Management";
   if (words.some(word => ["quiz", "pathway", "pathways"].includes(word))) return "Academic Pathways";
   if (words.some(word => ["settings", "configuration"].includes(word))) return "System Settings";
   if (words.some(word => ["login", "logout", "password", "authentication"].includes(word))) return "Security";

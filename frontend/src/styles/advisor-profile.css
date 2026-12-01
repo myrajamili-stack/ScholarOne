@@ -18,3 +18,5 @@
     right: 0;
   }
 }
+
+.ap-stat .ap-rating-empty { font-size: clamp(16px, 1.5vw, 23px); }

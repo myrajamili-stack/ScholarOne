@@ -5,6 +5,7 @@ import { isSectionComplete, type AssessmentAnswers, type CareerAssessmentResult 
 import api from '../api/axios'
 import { getAccessToken } from '../utils/authStorage'
 import { getApiErrorMessage } from '../utils/apiError'
+import { readCareerDraft, saveCareerDraft, clearCareerDraft } from '../utils/careerAssessmentDraft'
 import CareerAssessmentResults from './CareerAssessmentResults'
 import type { SavedCareerAssessmentAttempt } from '../types/careerAssessment'
 import '../styles/career-assessment.css'
@@ -14,9 +15,10 @@ const interestScale = ['Strongly Dislike / Sangat Tidak Suka', 'Dislike / Tidak 
 const agreementScale = ['Strongly Disagree / Sangat Tidak Setuju', 'Disagree / Tidak Setuju', 'Neutral', 'Agree / Setuju', 'Strongly Agree / Sangat Setuju']
 
 export default function CareerAssessment({ onSaved }: { onSaved?: (attempt: SavedCareerAssessmentAttempt) => void } = {}) {
-  const [section, setSection] = useState(0)
-  const [answers, setAnswers] = useState<AssessmentAnswers>({})
-  const [rankings, setRankings] = useState<string[]>([])
+  const [draft] = useState(readCareerDraft)
+  const [section, setSection] = useState(draft?.section ?? 0)
+  const [answers, setAnswers] = useState<AssessmentAnswers>(draft?.answers ?? {})
+  const [rankings, setRankings] = useState<string[]>(draft?.rankings ?? [])
   const [error, setError] = useState('')
   const [result, setResult] = useState<CareerAssessmentResult | null>(null)
   const [savedAttempt, setSavedAttempt] = useState<SavedCareerAssessmentAttempt | null>(null)
@@ -37,7 +39,7 @@ export default function CareerAssessment({ onSaved }: { onSaved?: (attempt: Save
         })
         if (!controller.signal.aborted) {
           setSavedAttempt(response.data.attempt)
-          setResult(response.data.attempt?.result ?? null)
+          setResult(draft ? null : response.data.attempt?.result ?? null)
           setRestoreError('')
         }
       } catch (error) {
@@ -49,7 +51,13 @@ export default function CareerAssessment({ onSaved }: { onSaved?: (attempt: Save
     }
     restoreLatest()
     return () => controller.abort()
-  }, [restoreRequest])
+  }, [restoreRequest, draft])
+
+  useEffect(() => {
+    if (!isRestoring && !restoreError && !result && (Object.keys(answers).length || rankings.length)) {
+      saveCareerDraft({ section, answers, rankings })
+    }
+  }, [section, answers, rankings, isRestoring, restoreError, result])
 
   function focusHeading() {
     requestAnimationFrame(() => {
@@ -78,6 +86,7 @@ export default function CareerAssessment({ onSaved }: { onSaved?: (attempt: Save
         const response = await api.post<{ attempt: SavedCareerAssessmentAttempt }>('/quizzes/career-assessment/attempts', {
           answers, rankings, assessment_version: 1, submission_id: submissionId.current,
         }, { timeout: 30000 })
+        clearCareerDraft()
         setSavedAttempt(response.data.attempt)
         setResult(response.data.attempt.result)
         onSaved?.(response.data.attempt)
@@ -108,7 +117,7 @@ export default function CareerAssessment({ onSaved }: { onSaved?: (attempt: Save
       {savedAttempt && <p className="assessment-saved-status" role="status">Saved to your account · Attempt #{savedAttempt.attempt_id}</p>}
       <CareerAssessmentResults result={result} />
       <div className="assessment-actions"><button type="button" onClick={() => {
-        setAnswers({}); setRankings([]); setSection(0); setResult(null); setSavedAttempt(null); setError(''); submissionId.current = null; focusHeading()
+        clearCareerDraft(); setAnswers({}); setRankings([]); setSection(0); setResult(null); setSavedAttempt(null); setError(''); submissionId.current = null; focusHeading()
       }}>Retake assessment</button><Link to="/appointments">Discuss with an advisor</Link></div>
     </> : <>
       <p className="assessment-step">Section {section + 1} of 4 · {answeredCount}/35 responses completed</p>
@@ -180,7 +189,7 @@ export default function CareerAssessment({ onSaved }: { onSaved?: (attempt: Save
           <button type="submit" disabled={isSaving}>{isSaving ? 'Saving your results...' : section === 3 ? 'Save & view my results' : 'Next section'}</button>
         </div>
       </form>
-      <p className="assessment-notice">Your completed assessment is saved when you select “Save &amp; view my results”. Unsubmitted answers are cleared if you leave or refresh this page.</p>
+      <p className="assessment-notice">Your completed assessment is saved when you select “Save &amp; view my results”. Unsubmitted answers are kept in this browser tab when browser storage is available. Use Continue Your Quiz to resume; completed results are saved to your account.</p>
     </>}
   </article>
 }

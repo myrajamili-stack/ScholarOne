@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Icon from "../../components/advisor/AdvisorIcon";
 import PathwayArtwork from "../../components/student/PathwayArtwork";
 import api from "../../api/axios";
-import CareerAssessment from "../../components/CareerAssessment";
 import CareerAssessmentResults from "../../components/CareerAssessmentResults";
-import StudentAdvisorQuiz from "../../components/StudentAdvisorQuiz";
 import type { SavedAdvisorQuiz } from "../../types/advisorQuiz";
 import type { SavedCareerAssessmentAttempt } from "../../types/careerAssessment";
 import { getApiErrorMessage } from "../../utils/apiError";
+import { readCareerDraft } from "../../utils/careerAssessmentDraft";
 import { getAccessToken } from "../../utils/authStorage";
 import "../../styles/career-assessment.css";
 import "../../styles/student-pathway.css";
@@ -26,30 +25,19 @@ function PathwayQuizPage() {
   const [quizzes, setQuizzes] = useState<PathwayQuiz[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-  const [isAssessmentOpen, setIsAssessmentOpen] = useState(false);
+  const navigate = useNavigate();
+  const hasDraft = readCareerDraft() !== null;
   const [latestAttempt, setLatestAttempt] = useState<SavedCareerAssessmentAttempt | null>(null);
   const [isLoadingResults, setIsLoadingResults] = useState(true);
   const [resultsError, setResultsError] = useState("");
   const [resultsRequest, setResultsRequest] = useState(0);
   const [advisorAttempts, setAdvisorAttempts] = useState<SavedAdvisorQuiz[]>([]);
   const [advisorResultsError, setAdvisorResultsError] = useState("");
-  const [activeAdvisorQuiz, setActiveAdvisorQuiz] = useState<number | null>(null);
-  const advisorPanel = useRef<HTMLElement>(null);
   const resultsDialog = useRef<HTMLDialogElement>(null);
-  const resultsController = useRef<AbortController | null>(null);
-  const assessmentPanel = useRef<HTMLElement>(null);
-  const quizList = useRef<HTMLElement>(null);
   function startAssessment() {
-    setIsAssessmentOpen(true);
-    if (isAssessmentOpen) { assessmentPanel.current?.scrollIntoView({ behavior: "smooth", block: "start" }); assessmentPanel.current?.focus({ preventScroll: true }); }
+    navigate("/pathway-quiz/career-assessment");
   }
-  useEffect(() => {
-    if (isAssessmentOpen) { assessmentPanel.current?.scrollIntoView({ behavior: "smooth", block: "start" }); assessmentPanel.current?.focus({ preventScroll: true }); }
-  }, [isAssessmentOpen]);
   const advisorQuizzes = quizzes.filter((quiz) => quiz.title.trim().toUpperCase() !== "CAREER ASSESSMENT");
-  useEffect(() => {
-    if (activeAdvisorQuiz !== null) advisorPanel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [activeAdvisorQuiz]);
   useEffect(() => {
     const controller = new AbortController();
     api.get<{ attempts: SavedAdvisorQuiz[] }>("/quizzes/attempts", { signal: controller.signal }).then(({ data }) => {
@@ -75,7 +63,6 @@ function PathwayQuizPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    resultsController.current = controller;
     async function loadResults() {
       try {
         if (!getAccessToken()) throw new Error("Sign in again to view your saved results.");
@@ -97,13 +84,6 @@ function PathwayQuizPage() {
     return () => controller.abort();
   }, [resultsRequest]);
 
-  function handleAssessmentSaved(attempt: SavedCareerAssessmentAttempt) {
-    resultsController.current?.abort();
-    setLatestAttempt(attempt);
-    setResultsError("");
-    setIsLoadingResults(false);
-  }
-
   return (
     <section className="student-pathway-page">
       <header className="spq-hero">
@@ -111,7 +91,7 @@ function PathwayQuizPage() {
           <p className="spq-eyebrow"><Icon name="graduation" />Academic Pathway</p>
           <h1>Pathway Quiz <span aria-hidden="true">✦</span></h1>
           <p>Explore your strengths, interests, and academic potential through a variety of career and academic pathway assessments.</p>
-          <button className="ss-button spq-start" type="button" onClick={startAssessment}>{isAssessmentOpen ? "Continue Your Quiz" : "Start a Quiz Now"} <Icon name="chevron" /></button>
+          <button className="ss-button spq-start" type="button" onClick={startAssessment}>{hasDraft ? "Continue Your Quiz" : "Start a Quiz Now"} <Icon name="chevron" /></button>
         </div>
         <PathwayArtwork name="hero" className="spq-hero-art" />
       </header>
@@ -135,13 +115,13 @@ function PathwayQuizPage() {
       </dialog>
 
       <div className="spq-layout">
-        <section className="spq-card spq-available" ref={quizList} aria-labelledby="spq-list-title">
+        <section className="spq-card spq-available" aria-labelledby="spq-list-title">
           <div className="spq-section-heading"><Icon name="layers" /><div><h2 id="spq-list-title">Available Pathway Quizzes</h2><p>Take an assessment to explore your academic and career path.</p></div><span className="spq-count">{isLoading ? "Loading…" : `${advisorQuizzes.length + 1} listed`}</span></div>
           <article className="spq-quiz-row">
             <PathwayArtwork name="career" className="spq-quiz-art" />
             <div className="spq-quiz-copy"><h3>Career Assessment</h3><p>A bilingual assessment covering interests, personality, aptitude, and work values.</p></div>
             <div className="spq-meta"><span><Icon name="chart" />4 Sections</span><span><Icon name="quiz" />32 Questions</span><span><Icon name="star" />+ 3 Ranked Choices</span></div>
-            <button className="ss-button" type="button" onClick={startAssessment}>{isAssessmentOpen ? "Continue" : "Start Quiz"} <Icon name="chevron" /></button>
+            <button className="ss-button" type="button" onClick={startAssessment}>{hasDraft ? "Continue" : "Start Quiz"} <Icon name="chevron" /></button>
           </article>
           {isLoading && <p className="spq-message" role="status">Loading advisor quizzes…</p>}
           {error && <p className="spq-message spq-error" role="alert">{error}</p>}
@@ -150,10 +130,10 @@ function PathwayQuizPage() {
             <PathwayArtwork name={index % 2 === 0 ? "academic" : "interest"} className="spq-quiz-art" />
             <div className="spq-quiz-copy"><h3>{quiz.title}</h3><p>{quiz.description || "Explore academic pathways with guidance from your advisor."}</p><small>By {quiz.advisor_name || "Academic Advisor"}</small></div>
             <div className="spq-meta"><span><Icon name="quiz" />{quiz.question_count || 0} Questions</span><span><Icon name="graduation" />Advisor Prepared</span></div>
-            <button type="button" className="ss-button" onClick={() => setActiveAdvisorQuiz(quiz.quiz_id)}>Take Quiz / View Results</button>
+            <button type="button" className="ss-button" onClick={() => navigate(`/pathway-quiz/advisor/${quiz.quiz_id}`)}>Take Quiz / View Results</button>
           </article>)}
           {advisorQuizzes.length > 0 && <p className="spq-helper">Answer advisor-created quizzes and save your outcomes to your account.</p>}
-          <section className="spq-results"><div><h3>Saved Advisor Quiz Results</h3>{advisorResultsError && <p role="alert">{advisorResultsError}</p>}{advisorAttempts.length ? advisorAttempts.map(attempt => <p key={attempt.quiz_id}><strong>{attempt.result.quiz_title}</strong> · {attempt.result.leading_outcomes.join(', ')} <button className="ss-button" type="button" onClick={() => setActiveAdvisorQuiz(attempt.quiz_id)}>View Saved Result</button></p>) : <p>Explore the quiz first!</p>}</div></section>
+          <section className="spq-results"><div><h3>Saved Advisor Quiz Results</h3>{advisorResultsError && <p role="alert">{advisorResultsError}</p>}{advisorAttempts.length ? advisorAttempts.map(attempt => <p key={attempt.quiz_id}><strong>{attempt.result.quiz_title}</strong> · {attempt.result.leading_outcomes.join(', ')} <button className="ss-button" type="button" onClick={() => navigate(`/pathway-quiz/advisor/${attempt.quiz_id}`)}>View Saved Result</button></p>) : <p>Explore the quiz first!</p>}</div></section>
           <section className="spq-results" aria-labelledby="spq-results-title"><PathwayArtwork name="strengths" className="spq-results-art" /><div className="spq-results-copy"><h3 id="spq-results-title">Your Assessment Results</h3>
             {isLoadingResults ? <p role="status">Loading saved results…</p> : resultsError ? <div role="alert"><p>{resultsError}</p><button type="button" onClick={() => { setIsLoadingResults(true); setResultsRequest((current) => current + 1); }}>Try again</button></div> : latestAttempt ? <><p>Career Assessment · {latestAttempt.result.hollandCode}</p><button className="ss-button" type="button" aria-haspopup="dialog" onClick={() => resultsDialog.current?.showModal()}>View Results <Icon name="chevron" /></button></> : <p>Your completed Career Assessment results will appear here.</p>}
           </div></section>
@@ -164,8 +144,6 @@ function PathwayQuizPage() {
           <PathwayArtwork name="books" className="spq-books" />
         </aside>
       </div>
-      {isAssessmentOpen && <section className="spq-assessment" ref={assessmentPanel} tabIndex={-1} aria-label="Career Assessment"><div className="spq-assessment-toolbar"><strong>Your Career Assessment</strong><button type="button" onClick={() => quizList.current?.scrollIntoView({ behavior: "smooth" })}>Back to quiz list ↑</button></div><CareerAssessment onSaved={handleAssessmentSaved} /></section>}
-      {activeAdvisorQuiz !== null && <section ref={advisorPanel}><StudentAdvisorQuiz key={activeAdvisorQuiz} quizId={activeAdvisorQuiz} onSaved={() => setResultsRequest(value => value + 1)} /></section>}
     </section>
   );
 }

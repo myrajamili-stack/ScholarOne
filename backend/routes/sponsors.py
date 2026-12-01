@@ -6,7 +6,6 @@ from responses import error_response, internal_error_response
 from security import sponsor_access_required
 from listing_information import validate_listing_submission
 from scholarship_availability import PUBLISHED_SCHOLARSHIP, intake_status, malaysia_now, scholarship_deadline
-from subscription_entitlements import ACTIVE_ENTITLEMENT
 import json
 
 sponsors_bp = Blueprint("sponsors", __name__, url_prefix="/api/sponsors")
@@ -17,47 +16,6 @@ sponsors_bp = Blueprint("sponsors", __name__, url_prefix="/api/sponsors")
 def verify_provider_access():
     """Check current approval on every provider request, including existing tokens."""
     return None
-
-
-def read_current_subscription(cursor, sponsor_id):
-    cursor.execute(f"""
-        select sub.subscription_id, sub.stripe_subscription_id, sub.plan_id,
-               sub.start_date, sub.end_date,
-               coalesce(sub.subscription_status, 'inactive') as subscription_status,
-               sp.plan_name, sp.price, sp.scholarship_limit, sp.duration_month
-        from subscription sub
-        left join subscription_plan sp on sp.plan_id = sub.plan_id
-        where sub.sponsor_id = %s
-          and {ACTIVE_ENTITLEMENT}
-        order by sub.start_date desc nulls last, sub.subscription_id desc
-        limit 1
-    """, (sponsor_id,))
-    return cursor.fetchone()
-
-
-def ensure_default_subscription_plans(cursor):
-    default_plans = [
-        ("Free", 0, 3, 1),
-        ("Growth", 49, 10, 1),
-        ("Professional", 99, 25, 1),
-        ("Premium", 199, 999, 1),
-    ]
-
-    for plan_name, price, scholarship_limit, duration_month in default_plans:
-        cursor.execute("""
-            insert into subscription_plan (
-                plan_name,
-                price,
-                scholarship_limit,
-                duration_month
-            )
-            select %s, %s, %s, %s
-            where not exists (
-                select 1
-                from subscription_plan
-                where lower(plan_name) = lower(%s)
-            )
-        """, (plan_name, price, scholarship_limit, duration_month, plan_name))
 
 
 @sponsors_bp.route("/<int:sponsor_id>/dashboard", methods=["GET"])
@@ -77,8 +35,7 @@ def get_sponsor_dashboard(sponsor_id):
                 u.phone_number,
                 coalesce(s.organization_name, u.full_name) as organization_name,
                 coalesce(s.organization_type, '') as organization_type,
-                coalesce(s.website, '') as website,
-                coalesce(s.subscription_status, 'free') as subscription_status
+                coalesce(s.website, '') as website
             from app_user u
             left join sponsor s on s.sponsor_id = u.user_id
             where u.user_id = %s
@@ -149,7 +106,6 @@ def get_sponsor_dashboard(sponsor_id):
         """, (sponsor_id,))
         application_trend = cursor.fetchall()
 
-        subscription = read_current_subscription(cursor, sponsor_id)
 
         cursor.execute("""
             select
@@ -168,12 +124,6 @@ def get_sponsor_dashboard(sponsor_id):
         cursor.close()
         connection.close()
 
-        scholarship_limit = 3
-        plan_name = "Free"
-        if subscription and subscription.get("scholarship_limit"):
-            scholarship_limit = subscription["scholarship_limit"]
-            plan_name = subscription.get("plan_name") or plan_name
-
         return jsonify({
             "sponsor": sponsor,
             "summary": {
@@ -183,13 +133,6 @@ def get_sponsor_dashboard(sponsor_id):
                 "rejected_scholarships": scholarship_summary["rejected_scholarships"],
                 "total_applications": total_applications,
                 "total_views": int(scholarship_summary["total_views"] or 0),
-            },
-            "subscription": {
-                "plan_name": plan_name,
-                "scholarship_limit": scholarship_limit,
-                "used_scholarships": scholarship_summary["total_scholarships"],
-                "status": subscription["subscription_status"] if subscription else "free",
-                "end_date": subscription["end_date"] if subscription else None,
             },
             "scholarships": scholarships,
             "application_trend": application_trend,
@@ -221,15 +164,13 @@ def get_sponsor_settings(sponsor_id):
                 u.status,
                 coalesce(s.organization_name, u.full_name) as organization_name,
                 coalesce(s.organization_type, '') as organization_type,
-                coalesce(s.website, '') as website,
-                coalesce(s.subscription_status, 'free') as subscription_status
+                coalesce(s.website, '') as website
             from app_user u
             left join sponsor s on s.sponsor_id = u.user_id
             where u.user_id = %s
               and u.role = 'sponsor'
         """, (sponsor_id,))
         sponsor = cursor.fetchone()
-        subscription = read_current_subscription(cursor, sponsor_id) if sponsor else None
 
         cursor.close()
         connection.close()
@@ -239,7 +180,6 @@ def get_sponsor_settings(sponsor_id):
 
         return jsonify({
             "sponsor": sponsor,
-            "subscription_plan_name": subscription["plan_name"] if subscription else None,
         }), 200, {"Cache-Control": "no-store"}
     except Exception as e:
         if cursor:
@@ -295,10 +235,9 @@ def update_sponsor_settings(sponsor_id):
                 sponsor_id,
                 organization_name,
                 organization_type,
-                website,
-                subscription_status
+                website
             )
-            values (%s, %s, %s, %s, 'free')
+            values (%s, %s, %s, %s)
             on conflict (sponsor_id)
             do update set
                 organization_name = excluded.organization_name,
@@ -308,8 +247,7 @@ def update_sponsor_settings(sponsor_id):
                 sponsor_id,
                 organization_name,
                 organization_type,
-                website,
-                subscription_status
+                website
         """, (sponsor_id, organization_name, organization_type or None, website or None))
         sponsor = cursor.fetchone()
 
@@ -446,37 +384,6 @@ def create_sponsor_scholarship(sponsor_id):
             cursor.close()
             connection.close()
             return error_response("Sponsor account not found", 404)
-
-        cursor.execute(f"""
-            select coalesce(
-                (select sp.scholarship_limit
-                 from subscription sub join subscription_plan sp on sp.plan_id = sub.plan_id
-                 where sub.sponsor_id = %s and {ACTIVE_ENTITLEMENT}
-                 order by sub.start_date desc nulls last, sub.subscription_id desc limit 1),
-                (select scholarship_limit from subscription_plan
-                 where lower(plan_name) = 'free' and price = 0 and is_active
-                 order by plan_id limit 1),
-                3
-            ) as scholarship_limit
-        """, (sponsor_id,))
-        subscription = cursor.fetchone()
-
-        scholarship_limit = subscription["scholarship_limit"] if subscription and subscription.get("scholarship_limit") else 3
-
-        cursor.execute("""
-            select count(*) as total
-            from scholarship
-            where sponsor_id = %s
-        """, (sponsor_id,))
-        used_slots = cursor.fetchone()["total"]
-
-        if used_slots >= scholarship_limit:
-            cursor.close()
-            connection.close()
-            return error_response(
-                f"Your current plan allows {scholarship_limit} scholarship listings. Upgrade your plan to add more.",
-                403,
-            )
 
         cursor.execute("""
             insert into scholarship (
@@ -815,213 +722,6 @@ def get_sponsor_statistics(sponsor_id):
         if connection:
             connection.close()
         return internal_error_response(e)
-
-
-@sponsors_bp.route("/<int:sponsor_id>/subscriptions", methods=["GET"])
-def get_sponsor_subscriptions(sponsor_id):
-    connection = None
-    cursor = None
-
-    try:
-        connection = get_db_connection()
-        cursor = connection.cursor()
-
-        cursor.execute("""
-            select
-                u.user_id as sponsor_id,
-                coalesce(s.organization_name, u.full_name) as organization_name,
-                coalesce(s.subscription_status, 'free') as subscription_status
-            from app_user u
-            left join sponsor s on s.sponsor_id = u.user_id
-            where u.user_id = %s
-              and u.role = 'sponsor'
-        """, (sponsor_id,))
-        sponsor = cursor.fetchone()
-
-        if not sponsor:
-            cursor.close()
-            connection.close()
-            return error_response("Sponsor account not found", 404)
-
-        ensure_default_subscription_plans(cursor)
-        connection.commit()
-
-        cursor.execute("""
-            select
-                plan_id,
-                plan_name,
-                price,
-                scholarship_limit,
-                duration_month,
-                to_jsonb(subscription_plan)->'benefits' AS benefits
-            from subscription_plan
-            where is_active=true
-            order by price asc, scholarship_limit asc
-        """)
-        plans = cursor.fetchall()
-
-        current_subscription = read_current_subscription(cursor, sponsor_id)
-
-        cursor.execute("""
-            select count(*) as used_scholarships
-            from scholarship
-            where sponsor_id = %s
-        """, (sponsor_id,))
-        used_scholarships = cursor.fetchone()["used_scholarships"]
-
-        cursor.close()
-        connection.close()
-
-        current_plan = current_subscription
-        if not current_plan:
-            free_plan = next((plan for plan in plans if plan["plan_name"].lower() == "free"), None)
-            current_plan = {
-                "subscription_id": None,
-                "plan_id": free_plan["plan_id"] if free_plan else None,
-                "start_date": None,
-                "end_date": None,
-                "subscription_status": "free",
-                "plan_name": free_plan["plan_name"] if free_plan else "Free",
-                "price": free_plan["price"] if free_plan else 0,
-                "scholarship_limit": free_plan["scholarship_limit"] if free_plan else 3,
-                "duration_month": free_plan["duration_month"] if free_plan else 1,
-            }
-
-        return jsonify({
-            "sponsor": sponsor,
-            "current_subscription": current_plan,
-            "plans": plans,
-            "usage": {
-                "used_scholarships": used_scholarships,
-                "scholarship_limit": current_plan["scholarship_limit"] or 3,
-            },
-        })
-    except Exception as e:
-        if cursor:
-            cursor.close()
-        if connection:
-            connection.close()
-        return internal_error_response(e)
-
-
-@sponsors_bp.route("/<int:sponsor_id>/subscriptions", methods=["POST"])
-def create_sponsor_subscription(sponsor_id):
-    data = request.get_json() or {}
-    plan_id = data.get("plan_id")
-
-    if not plan_id:
-        return error_response("plan_id is required", 400)
-
-    connection = None
-    cursor = None
-
-    try:
-        connection = get_db_connection()
-        cursor = connection.cursor()
-
-        cursor.execute("""
-            select
-                u.user_id as sponsor_id
-            from app_user u
-            where u.user_id = %s
-              and u.role = 'sponsor'
-        """, (sponsor_id,))
-        sponsor = cursor.fetchone()
-
-        if not sponsor:
-            cursor.close()
-            connection.close()
-            return error_response("Sponsor account not found", 404)
-
-        ensure_default_subscription_plans(cursor)
-
-        cursor.execute("""
-            select
-                plan_id,
-                plan_name,
-                price,
-                scholarship_limit,
-                duration_month,
-                to_jsonb(subscription_plan)->'benefits' AS benefits
-            from subscription_plan
-            where plan_id = %s and is_active=true
-        """, (plan_id,))
-        plan = cursor.fetchone()
-
-        if not plan:
-            cursor.close()
-            connection.close()
-            return error_response("Subscription plan not found", 404)
-
-        if plan["price"] and float(plan["price"]) > 0:
-            return error_response("Paid plans require Stripe Checkout. Complete payment before activation.", 402)
-        cursor.execute("SELECT sponsor_id FROM sponsor WHERE sponsor_id=%s FOR UPDATE", (sponsor_id,))
-        cursor.execute("""SELECT subscription_id FROM subscription WHERE sponsor_id=%s
-            AND stripe_subscription_id IS NOT NULL
-            AND stripe_status NOT IN ('canceled', 'incomplete_expired') LIMIT 1""", (sponsor_id,))
-        if cursor.fetchone():
-            return error_response("Use Manage Billing to cancel automatic renewal. Your paid plan continues until the end of its billing period.", 409)
-
-        cursor.execute("""
-            update subscription
-            set subscription_status = 'inactive'
-            where sponsor_id = %s
-              and lower(coalesce(subscription_status, 'inactive')) = 'active'
-        """, (sponsor_id,))
-
-        cursor.execute("""
-            insert into subscription (
-                sponsor_id,
-                plan_id,
-                start_date,
-                end_date,
-                subscription_status
-            )
-            values (
-                %s,
-                %s,
-                current_date,
-                (current_date + (%s || ' months')::interval)::date,
-                'active'
-            )
-            returning
-                subscription_id,
-                sponsor_id,
-                plan_id,
-                start_date,
-                end_date,
-                subscription_status
-        """, (sponsor_id, plan_id, plan["duration_month"] or 1))
-        subscription = cursor.fetchone()
-
-        cursor.execute("""
-            update sponsor
-            set subscription_status = %s
-            where sponsor_id = %s
-        """, (plan["plan_name"].lower(), sponsor_id))
-
-        connection.commit()
-        cursor.close()
-        connection.close()
-
-        return jsonify({
-            "message": f"{plan['plan_name']} plan activated.",
-            "subscription": subscription,
-            "plan": plan,
-        }), 201
-    except Exception as e:
-        if connection:
-            connection.rollback()
-        if cursor:
-            cursor.close()
-        if connection:
-            connection.close()
-        return internal_error_response(e)
-    finally:
-        if cursor:
-            cursor.close()
-        if connection:
-            connection.close()
 
 
 @sponsors_bp.route("/<int:sponsor_id>/appeals", methods=["GET"])

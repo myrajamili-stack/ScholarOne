@@ -1,5 +1,12 @@
-"""Transactional appointment notifications and state-transition validation."""
+"""Appointment notifications, state transitions, and consultation reviews."""
 from datetime import timedelta
+
+
+CONSULTATION_REVIEWS = """review r JOIN appointment ap
+    ON ap.appointment_id = r.appointment_id AND ap.advisor_id = r.advisor_id
+    AND ap.student_id = r.student_id
+    AND ap.appointment_status = 'completed' AND ap.appointment_datetime IS NOT NULL
+    AND r.rating BETWEEN 1 AND 5"""
 
 
 def appointment_notifications(cursor, appointment_id, student_id, advisor_id, event, when=None):

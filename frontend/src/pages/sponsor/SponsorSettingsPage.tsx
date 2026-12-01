@@ -6,7 +6,6 @@ import { getApiErrorMessage } from "../../utils/apiError";
 import { getStoredUser, storeUser } from "../../utils/authStorage";
 
 type SponsorSettingsData = {
-  subscription_plan_name: string | null;
   sponsor: {
     sponsor_id: number;
     full_name: string;
@@ -50,7 +49,6 @@ function SponsorSettingsPage() {
   const [appealAlerts, setAppealAlerts] = useState(true);
   const [weeklyDigest, setWeeklyDigest] = useState(false);
   const [profileVisible, setProfileVisible] = useState(true);
-  const [autoRenewal, setAutoRenewal] = useState(false);
   const [requireDocuments, setRequireDocuments] = useState(true);
   const [allowStudentMessages, setAllowStudentMessages] = useState(true);
   const [error, setError] = useState("");
@@ -149,11 +147,6 @@ function SponsorSettingsPage() {
       </div>
     );
   }
-
-  const assignedPlan = data.subscription_plan_name?.trim();
-  const subscriptionLabel = assignedPlan
-    ? /\bplan$/i.test(assignedPlan) ? assignedPlan : `${assignedPlan} Plan`
-    : "Free Plan";
 
   return (
     <div className="sponsor-page">
@@ -346,24 +339,6 @@ function SponsorSettingsPage() {
                 </div>
               </article>
 
-              <article className="sponsor-panel sponsor-settings-panel">
-                <div className="sponsor-settings-section-header compact">
-                  <div>
-                    <p className="sponsor-kicker">Subscription</p>
-                    <h2>Plan preferences</h2>
-                  </div>
-                </div>
-
-                <div className="sponsor-settings-toggle-list">
-                  <label>
-                    <span>
-                      <strong>Auto renewal</strong>
-                      <small>Prepare plan renewal when the current cycle ends.</small>
-                    </span>
-                    <input checked={autoRenewal} type="checkbox" onChange={(event) => setAutoRenewal(event.target.checked)} />
-                  </label>
-                </div>
-              </article>
             </div>
           </div>
 
@@ -382,10 +357,6 @@ function SponsorSettingsPage() {
               <div>
                 <span>Role</span>
                 <strong>Sponsorship Provider</strong>
-              </div>
-              <div>
-                <span>Subscription</span>
-                <strong>{subscriptionLabel}</strong>
               </div>
             </div>
           </article>

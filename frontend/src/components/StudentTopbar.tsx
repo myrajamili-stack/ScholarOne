@@ -21,7 +21,7 @@ function StudentTopbar() {
   const { pathname, search } = useLocation();
   const pagePath = pathname.replace(/\/$/, "");
   const isScholarships = pagePath === "/scholarships";
-  const pageTitle = pageTitles[pagePath] || "Student Workspace";
+  const pageTitle = pagePath.startsWith("/pathway-quiz/") ? "Pathway Quiz" : pagePath.startsWith("/appointments/book/") ? "Book an Appointment" : pageTitles[pagePath] || "Student Workspace";
   const user = getStoredUser();
 
   function handleLogout() {

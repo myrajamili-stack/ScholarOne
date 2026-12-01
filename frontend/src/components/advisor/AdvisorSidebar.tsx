@@ -19,17 +19,17 @@ function AdvisorSidebar({ unreadMessages = 0 }: { unreadMessages?: number }) {
   const user = useStoredUser();
 
   return (
-    <aside className="advisor-sidebar">
+    <aside className="advisor-sidebar portal-sidebar">
       <div className="advisor-brand">
-        <NavLink to="/advisor/dashboard" className="advisor-logo">
-          Scholar<span>One</span>
+        <NavLink to="/advisor/dashboard" className="advisor-logo portal-sidebar-logo">
+          Scholar<span className="portal-sidebar-word-accent">One</span>
         </NavLink>
         <p>Your Pathway. Your Future.</p>
       </div>
 
       <p className="advisor-role-label">Academic Advisor</p>
 
-      <nav className="advisor-nav" aria-label="Academic advisor navigation">
+      <nav className="advisor-nav portal-sidebar-nav" aria-label="Academic advisor navigation">
         {advisorNavItems.map((item) => (
           <NavLink key={item.path} to={item.path} className={({ isActive }) => `advisor-nav-link${isActive ? " active" : ""}`}>
             <span className="advisor-nav-icon"><AdvisorIcon name={item.icon} /></span>
@@ -39,7 +39,7 @@ function AdvisorSidebar({ unreadMessages = 0 }: { unreadMessages?: number }) {
         ))}
       </nav>
 
-      <NavLink to="/advisor/profile" className="advisor-user-card">
+      <NavLink to="/advisor/profile" className="advisor-user-card portal-sidebar-footer">
         <ProfileAvatar className="advisor-avatar small" name={user?.full_name || "Academic Advisor"} imageUrl={user?.profile_picture}/>
         <div>
           <strong>{user?.full_name || "Academic Advisor"}</strong>

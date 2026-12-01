@@ -7,12 +7,11 @@ function SponsorTopbar() {
   const navigate = useNavigate();
   const page = useLocation().pathname.split("/").filter(Boolean).pop() || "dashboard";
   const headings: Record<string, [string, string]> = {
-    dashboard: ["Sponsorship Provider Dashboard", "Review your scholarship programs, applications, and subscription usage."],
+    dashboard: ["Sponsorship Provider Dashboard", "Review your scholarship programs and applications."],
     scholarships: ["My Scholarships", "Manage your scholarship listings and track their approval status."],
     "add-scholarship": ["Add Scholarship", "Create opportunities and support the next generation of students."],
     applications: ["Applications", "Review submissions and manage scholarship decisions."],
     statistics: ["Statistics", "Understand your scholarship programmes and application activity."],
-    subscriptions: ["Subscriptions", "Manage your provider plan and scholarship listing allowance."],
     appeals: ["Appeals", "Track reviews and submit appeals for rejected scholarship listings."],
     messages: ["Messages", "Keep up with administrator updates and provider notices."],
     settings: ["Settings", "Manage your organization’s profile and provider preferences."],

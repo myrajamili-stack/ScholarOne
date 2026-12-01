@@ -8,6 +8,13 @@
 .aum-hero p { font-size: 14px; line-height: 1.55; margin: 0; color: #624283; }
 .aum-page .adh-metric { background: linear-gradient(120deg, #fffcff, #f4eeff); }
 .aum-page .adh-metric small { background: #eee3fa; color: #6c4a8d; }
+.adh-metrics-accented .adh-metric.amber { background: linear-gradient(120deg, #fffaff, #fff5e7); border-color: #f3dec6; }
+.adh-metrics-accented .adh-metric.green { background: linear-gradient(120deg, #fffaff, #f0f8ec); }
+.adh-metrics-accented .adh-metric.pink { background: linear-gradient(120deg, #fffaff, #fff0f6); border-color: #edcfea; }
+.adh-metrics-accented .adh-metric.pink .adh-icon { background: #ffe0ee; color: #eb3a72; }
+.adh-metrics-accented .adh-metric.green small { background: #e5f7d9; color: #257c32; }
+.adh-metrics-accented .adh-metric.amber small { background: #fff0cd; color: #995d16; }
+.adh-metrics-accented .adh-metric.pink small { background: #ffdeeb; color: #b02a53; }
 .aum-directory { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; margin-top: 8px; min-width: 0; }
 .aum-tabs-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .aum-tabs { display: flex; align-items: stretch; border: 1px solid #e7d7ff; border-radius: 13px; padding: 2px; background: #ffffffa8; max-width: 100%; overflow-x: auto; }

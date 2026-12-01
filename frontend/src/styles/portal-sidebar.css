@@ -1,0 +1,48 @@
+.portal-sidebar {
+  isolation: isolate;
+}
+
+.portal-sidebar::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  --sidebar-wave-size: max(100%, 570px) 190px;
+  height: 115px;
+  background: url('/images/student-calendar-waves.png') right bottom / var(--sidebar-wave-size) no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 200' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0 125C42 143 77 178 116 177C161 164 202 157 250 180C305 168 342 119 401 119C436 119 465 136 487 138C532 116 559 87 600 83V200H0Z'/%3E%3C/svg%3E") right bottom / var(--sidebar-wave-size) no-repeat;
+  pointer-events: none;
+}
+
+.portal-sidebar .portal-sidebar-logo {
+  display: block;
+}
+
+.portal-sidebar-logo::before {
+  content: "";
+  display: block;
+  width: 60px;
+  height: 44px;
+  margin: 0 auto 8px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 44'%3E%3Cpath d='M3 13 30 2l27 11-27 12L3 13Z' fill='%237743ed'/%3E%3Cpath d='M14 21v13q16 14 32 0V21l-16 7-16-7Z' fill='%235c22d8'/%3E%3Cpath d='M53 15v17' stroke='%238c5dec' stroke-width='3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.portal-sidebar .portal-sidebar-logo .portal-sidebar-word-accent {
+  color: #ffd45d;
+}
+
+.portal-sidebar .portal-sidebar-nav {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.portal-sidebar > .portal-sidebar-footer {
+  flex-shrink: 0;
+  margin-top: auto;
+}
+
+@media (max-width: 900px) {
+  .portal-sidebar {
+    position: relative;
+  }
+}

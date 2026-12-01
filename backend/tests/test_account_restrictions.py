@@ -168,7 +168,6 @@ class RoutePermissionMatrixTests(unittest.TestCase):
             ('GET', '/api/scholarships/<int:scholarship_id>'),
             ('GET', '/api/advisors/profile-photos/<filename>'), ('GET', '/api/students/profile-photos/<filename>'),
             ('POST', '/api/auth/register'), ('POST', '/api/auth/login'), ('POST', '/api/auth/provider-resubmission'),
-            ('POST', '/api/billing/stripe/webhook'),
         }
         if (method, path) not in public:
             raise AssertionError(f"Classify permissions for {method} {path}")

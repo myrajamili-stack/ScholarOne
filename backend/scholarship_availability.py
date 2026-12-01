@@ -12,6 +12,8 @@ def malaysia_now():
 
 
 def closing_instant(value):
+    if isinstance(value, str) and value.endswith("Z"):
+        value = value[:-1] + "+00:00"
     instant = datetime.fromisoformat(value)
     return instant.replace(tzinfo=MALAYSIA) if instant.tzinfo is None else instant.astimezone(MALAYSIA)
 

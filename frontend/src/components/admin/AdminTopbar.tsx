@@ -8,7 +8,6 @@ function AdminTopbar() {
   const pathname = useLocation().pathname;
   const isUserManagement = pathname === "/admin/users";
   const isScholarships = pathname === "/admin/scholarships";
-  const isSubscriptions = pathname === "/admin/subscriptions";
   const isPathways = pathname === "/admin/pathways";
   const isAuditLogs = pathname === "/admin/audit-logs";
   const isSettings = pathname === "/admin/settings";
@@ -25,8 +24,8 @@ function AdminTopbar() {
   return (
     <header className="admin-topbar">
       <div>
-        <h1>{isAuditLogs ? "Audit Logs" : isSettings ? "System Settings" : isReports ? "Reports & Statistics" : isUserManagement ? "User Management" : isScholarships ? "Manage Scholarship Listings" : isApplications ? "Applications" : isPathways ? "Academic Pathways" : isSubscriptions ? "Subscription Management" : "Administrator Dashboard"} <span className="adh-sparkle" aria-hidden="true">✦</span></h1>
-        <p>{isAuditLogs ? "Review system activities, user actions, and administrative changes." : isSettings ? "Manage platform information, your admin account, and notification preferences." : isReports ? "Monitor platform performance, analyse activity, and generate reports." : isUserManagement ? "Review, manage, and maintain user accounts across ScholarOne." : isScholarships ? "Review, approve, and manage scholarship listings submitted by sponsorship providers." : isApplications ? "Monitor student scholarship applications across all sponsorship providers." : isPathways ? "Monitor academic pathways and advisor-created quizzes across the platform." : isSubscriptions ? "Manage provider subscriptions, monitor usage, and track renewal dates." : "Monitor platform activity, manage approvals, and review system records."}</p>
+        <h1>{isAuditLogs ? "Audit Logs" : isSettings ? "System Settings" : isReports ? "Reports & Statistics" : isUserManagement ? "User Management" : isScholarships ? "Manage Scholarship Listings" : isApplications ? "Applications" : isPathways ? "Academic Pathways" : "Administrator Dashboard"} <span className="adh-sparkle" aria-hidden="true">✦</span></h1>
+        <p>{isAuditLogs ? "Review system activities, user actions, and administrative changes." : isSettings ? "Manage platform information, your admin account, and notification preferences." : isReports ? "Monitor platform performance, analyse activity, and generate reports." : isUserManagement ? "Review, manage, and maintain user accounts across ScholarOne." : isScholarships ? "Review, approve, and manage scholarship listings submitted by sponsorship providers." : isApplications ? "Monitor student scholarship applications across all sponsorship providers." : isPathways ? "Monitor academic pathways and advisor-created quizzes across the platform." : "Monitor platform activity, manage approvals, and review system records."}</p>
       </div>
 
       <div className="admin-top-actions">

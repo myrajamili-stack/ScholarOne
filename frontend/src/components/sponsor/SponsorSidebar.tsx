@@ -9,7 +9,6 @@ const sponsorNavItems = [
   { label: "Add Scholarship", path: "/sponsor/add-scholarship", icon: "quiz" },
   { label: "Applications", path: "/sponsor/applications", icon: "users" },
   { label: "Statistics", path: "/sponsor/statistics", icon: "chart" },
-  { label: "Subscriptions", path: "/sponsor/subscriptions", icon: "layers" },
   { label: "Appeals", path: "/sponsor/appeals", icon: "shield" },
   { label: "Messages", path: "/sponsor/messages", icon: "message" },
   { label: "Settings", path: "/sponsor/settings", icon: "settings" },
@@ -20,17 +19,17 @@ function SponsorSidebar() {
   const displayName = user?.full_name || "Sponsorship Provider";
 
   return (
-    <aside className="sponsor-sidebar">
+    <aside className="sponsor-sidebar portal-sidebar">
       <div className="sponsor-brand">
-        <NavLink to="/sponsor/dashboard" className="sponsor-logo">
-          Scholar<span>One</span>
+        <NavLink to="/sponsor/dashboard" className="sponsor-logo portal-sidebar-logo">
+          Scholar<span className="portal-sidebar-word-accent">One</span>
         </NavLink>
         <p>Your Pathway. Your Future.</p>
       </div>
 
       <p className="sponsor-role-label">Sponsorship Provider</p>
 
-      <nav className="sponsor-nav" aria-label="Sponsorship provider navigation">
+      <nav className="sponsor-nav portal-sidebar-nav" aria-label="Sponsorship provider navigation">
         {sponsorNavItems.map((item) => (
           <NavLink key={item.path} to={item.path} className={({ isActive }) => `sponsor-nav-link${isActive ? " active" : ""}`}>
             <span><Icon name={item.icon} /></span>
@@ -39,7 +38,7 @@ function SponsorSidebar() {
         ))}
       </nav>
 
-      <div className="sponsor-user-card">
+      <div className="sponsor-user-card portal-sidebar-footer">
         <div className="sponsor-avatar small">{getInitials(displayName)}</div>
         <div>
           <strong>{displayName}</strong>

@@ -134,8 +134,6 @@
 .sponsor-panel-header button,
 .sponsor-panel-header a,
 .sponsor-add-button,
-.sponsor-upgrade-box button,
-.sponsor-upgrade-box a,
 .help-card button,
 .help-card a {
   border: 0;
@@ -349,36 +347,6 @@
   font-weight: 700;
 }
 
-.sponsor-subscriptions-hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 34px;
-  border: 1px solid #dfe6f5;
-  border-radius: 18px;
-  color: #ffffff;
-  background:
-    radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.16), transparent 30%),
-    linear-gradient(135deg, #6145ed, #3f70f2);
-  box-shadow: 0 18px 45px rgba(50, 59, 105, 0.08);
-}
-
-.sponsor-subscriptions-hero .sponsor-kicker {
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.sponsor-subscriptions-hero h2 {
-  margin: 0 0 10px;
-  font-size: 38px;
-}
-
-.sponsor-subscriptions-hero span {
-  color: rgba(255, 255, 255, 0.84);
-  font-size: 17px;
-  font-weight: 700;
-}
-
 .sponsor-appeals-hero {
   display: flex;
   align-items: center;
@@ -472,7 +440,7 @@
 
 .sponsor-stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 
@@ -618,35 +586,6 @@
   text-decoration: none;
 }
 
-.sponsor-progress {
-  height: 10px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #eef2fb;
-}
-
-.sponsor-progress span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(135deg, #6547ef, #3f6df2);
-}
-
-.sponsor-upgrade-box {
-  margin-top: 18px;
-  padding: 16px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #fff3ea, #fffaf2);
-}
-
-.sponsor-upgrade-box p {
-  margin: 6px 0 12px;
-  color: #697596;
-  font-weight: 700;
-}
-
-.sponsor-upgrade-box button,
-.sponsor-upgrade-box a,
 .help-card button,
 .help-card a {
   display: inline-flex;
@@ -1402,133 +1341,6 @@
   text-align: center;
 }
 
-.sponsor-current-plan-panel {
-  display: grid;
-  gap: 16px;
-}
-
-.sponsor-current-plan-panel h2,
-.sponsor-current-plan-panel p,
-.sponsor-current-plan-panel span {
-  margin: 0;
-}
-
-.sponsor-current-plan-panel > div:first-child span {
-  display: block;
-  margin-top: 8px;
-  color: #697596;
-  font-weight: 800;
-}
-
-.sponsor-plan-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.sponsor-plan-card {
-  position: relative;
-  display: grid;
-  gap: 18px;
-  padding: 22px;
-  border: 1px solid #e2e8f5;
-  border-radius: 18px;
-  background: #ffffff;
-  box-shadow: 0 18px 45px rgba(50, 59, 105, 0.07);
-}
-
-.sponsor-plan-card.current {
-  border-color: #8d7cf7;
-  box-shadow: 0 20px 50px rgba(93, 73, 235, 0.16);
-}
-
-.sponsor-plan-badge {
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  min-height: 26px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 10px;
-  border-radius: 999px;
-  color: #4436c8;
-  background: #f0edff;
-  font-size: 11px;
-  font-weight: 900;
-}
-
-.sponsor-plan-header {
-  display: grid;
-  gap: 14px;
-}
-
-.sponsor-plan-header h2,
-.sponsor-plan-header p {
-  margin: 0;
-}
-
-.sponsor-plan-header h2 {
-  font-size: 24px;
-}
-
-.sponsor-plan-header > strong {
-  color: #151932;
-  font-size: 30px;
-}
-
-.sponsor-plan-limit {
-  margin: 0;
-  color: #344164;
-  font-weight: 900;
-}
-
-.sponsor-plan-card ul {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sponsor-plan-card li {
-  position: relative;
-  padding-left: 24px;
-  color: #65708f;
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.4;
-}
-
-.sponsor-plan-card li::before {
-  content: "✓";
-  position: absolute;
-  left: 0;
-  top: 0;
-  color: #28a86b;
-  font-weight: 900;
-}
-
-.sponsor-plan-card button {
-  min-height: 46px;
-  border: 0;
-  border-radius: 11px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #6547ef, #3f6df2);
-  font: inherit;
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.sponsor-plan-card button.selected {
-  background: linear-gradient(135deg, #3f70f2, #28a86b);
-}
-
-.sponsor-plan-card button:disabled {
-  cursor: not-allowed;
-  color: #4436c8;
-  background: #f0edff;
-}
-
 .sponsor-appeals-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 420px;
@@ -2075,7 +1887,7 @@
 }
 
 .sponsor-security-list.horizontal {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .sponsor-security-list div {
@@ -2299,7 +2111,6 @@
 
   .sponsor-stats-grid,
   .sponsor-module-grid,
-  .sponsor-plan-grid,
   .sponsor-appeals-layout,
   .sponsor-message-layout,
   .sponsor-settings-layout,
@@ -2342,7 +2153,6 @@
   .sponsor-add-hero,
   .sponsor-applications-hero,
   .sponsor-statistics-hero,
-  .sponsor-subscriptions-hero,
   .sponsor-appeals-hero,
   .sponsor-messages-hero,
   .sponsor-settings-hero,
@@ -2362,7 +2172,6 @@
   .sponsor-application-insights,
   .sponsor-statistics-grid,
   .sponsor-horizontal-row,
-  .sponsor-plan-grid,
   .sponsor-appeals-layout,
   .sponsor-appeal-facts,
   .sponsor-message-layout,

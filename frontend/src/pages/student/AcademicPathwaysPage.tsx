@@ -88,7 +88,22 @@ export default function AcademicPathwaysPage() {
     </header>
     {error && <p className="dashboard-message error" role="alert">{error}</p>}
     {opening && <p role="status">Loading current pathway details…</p>}
-    <section ref={catalogue} tabIndex={-1} className="academic-pathway-catalogue" aria-label="Pathway Catalogue"><div className="academic-pathway-filters">
+    <section className="academic-pathway-recommendations" aria-labelledby="recommended-pathways-title">
+      <header className="academic-pathway-section-heading">
+        <Icon name="graduation" />
+        <div><h2 id="recommended-pathways-title">Recommended Pathways for You</h2>
+          <p>{recommendations?.note || "Suggestions use your profile and latest saved Career Assessment."}</p></div>
+      </header>
+      {recommendations && (!recommendations.has_education_level || !recommendations.has_assessment) && <div className="academic-pathway-profile-hints">
+        {!recommendations.has_education_level && <p><Link to="/profile">Complete your education profile</Link> to refine your starting point.</p>}
+        {!recommendations.has_assessment && <p><Link to="/pathway-quiz">Complete and save the Career Assessment</Link> to include your interests.</p>}
+      </div>}
+      {recommendationError && <p role="alert">{recommendationError}</p>}
+      {loading ? <p role="status">Loading recommendations…</p> : recommendations?.pathways.length ? <PathwayCards rows={recommendations.pathways} personal opening={opening} onOpen={open} /> : !recommendationError && <p>No personalized routes are available for your current profile yet. Explore the full catalogue or ask an advisor.</p>}
+    </section>
+    <section ref={catalogue} tabIndex={-1} className="academic-pathway-catalogue" aria-label="Pathway Catalogue">
+      <header className="academic-pathway-section-heading"><Icon name="layers" /><div><h2>Explore All Pathways</h2><p>Browse study routes by field and destination level.</p></div></header>
+      <div className="academic-pathway-filters">
       <label>Search pathways<input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search route, subject or description…" /></label>
       <label>Field<select value={field} onChange={event => setField(event.target.value)}><option value="">All fields</option>{[...new Set(records.map(row => row.field))].sort().map(value => <option key={value}>{value}</option>)}</select></label>
       <label>Destination level<select value={level} onChange={event => setLevel(event.target.value)}><option value="">All levels</option>{[...new Set(records.map(row => row.level))].sort().map(value => <option key={value}>{value}</option>)}</select></label>
@@ -96,14 +111,6 @@ export default function AcademicPathwaysPage() {
     </div><p role="status">{loading ? "Loading catalogue…" : `${filtered.length} of ${records.length} pathways`}</p>
       <PathwayCards rows={filtered} opening={opening} onOpen={open} />{!loading && !filtered.length && <p>{records.length ? "No pathways match your filters." : "No pathways are published yet. An administrator needs to add or publish routes."}</p>}
     </section>
-    <details className="academic-pathway-recommendations">
-      <summary>Recommended pathways</summary>
-      <p>{recommendations?.note || "Suggestions use your profile and latest saved Career Assessment."}</p>
-      {!recommendations?.has_education_level && <p><Link to="/profile">Complete your education profile</Link> to refine your starting point.</p>}
-      {!recommendations?.has_assessment && <p><Link to="/pathway-quiz">Complete and save the Career Assessment</Link> to include your interests.</p>}
-      {recommendationError && <p role="alert">{recommendationError}</p>}
-      {loading ? <p>Loading recommendations…</p> : recommendations?.pathways.length ? <PathwayCards rows={recommendations.pathways} personal opening={opening} onOpen={open} /> : <p>No personalized routes are available for your current profile yet. Explore the full catalogue or ask an advisor.</p>}
-    </details>
     <dialog className="academic-pathway-dialog" ref={dialog} aria-labelledby="pathway-title"><header><h2 id="pathway-title">{selected?.title}</h2><button aria-label="Close pathway details" onClick={() => dialog.current?.close()}>×</button></header>{selected && <PathwayProgression pathway={selected} />}<Link to="/appointments" onClick={() => dialog.current?.close()}>Discuss this route with an advisor ↗</Link></dialog>
   </div>;
 }

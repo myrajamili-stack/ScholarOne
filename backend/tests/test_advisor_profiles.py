@@ -67,3 +67,28 @@ class AdvisorProfileUpdateTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertNotIn('private connection details', response.get_data(as_text=True))
         self.assertIs(self.connect.return_value.__exit__.call_args.args[0], RuntimeError)
+
+
+class AdvisorProfileRatingTests(unittest.TestCase):
+    @patch('security.verify_active_account', return_value=None)
+    @patch('routes.advisor_profiles.read_schedule', return_value={'published': False, 'availability': []})
+    @patch('routes.advisor_profiles.get_db_connection')
+    def test_profile_returns_the_consultation_average_or_null(self, connect, schedule, verify_account):
+        app = Flask(__name__)
+        app.register_blueprint(profiles_bp)
+        headers = {'Authorization': 'Bearer ' + issue_access_token({'user_id': 7, 'role': 'advisor'})}
+        cursor = connect.return_value.cursor.return_value.__enter__.return_value
+        for average, count in ((None, 0), ('4.5', 2)):
+            with self.subTest(average=average):
+                cursor.fetchone.return_value = {'advisor_id': 7, 'average_rating': average, 'review_count': count}
+                response = app.test_client().get('/api/advisors/7/profile', headers=headers)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json['average_rating'], average)
+                self.assertEqual(response.json['review_count'], count)
+        query, params = cursor.execute.call_args.args
+        self.assertEqual(params, (7,))
+        self.assertIn('round(avg(r.rating),1)', query)
+        self.assertIn('count(*) AS review_count', query)
+        self.assertIn('ap.student_id = r.student_id', query)
+        self.assertIn("ap.appointment_status = 'completed'", query)
+        self.assertNotIn('a.average_rating', query)

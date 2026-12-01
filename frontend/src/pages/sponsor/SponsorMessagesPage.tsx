@@ -184,7 +184,7 @@ function SponsorMessagesPage() {
           <p className="sponsor-kicker"><Icon name="message" />Communication</p>
           <h2>Stay Updated on Your Provider Activity</h2>
           <span>
-            Review administrator updates for scholarship submissions, subscription records, appeal decisions, and
+            Review administrator updates for scholarship submissions, appeal decisions, and
             provider account notices.
           </span>
         </div>
@@ -250,7 +250,7 @@ function SponsorMessagesPage() {
           {filteredMessages.length === 0 ? (
             <div className="sponsor-empty-state compact">
               {data.notifications.length === 0
-                ? "No admin messages yet. Submission, subscription, and appeal updates will appear here."
+                ? "No admin messages yet. Submission and appeal updates will appear here."
                 : "No messages match this filter."}
             </div>
           ) : (

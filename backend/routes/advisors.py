@@ -8,7 +8,7 @@ from responses import error_response, internal_error_response
 from advisor_scheduling import malaysia_now, read_schedule
 from .advisor_scheduling import active_advisor
 from security import advisor_access_required, student_access_required
-from appointment_workflows import appointment_notifications, validate_transition
+from appointment_workflows import CONSULTATION_REVIEWS, appointment_notifications, validate_transition
 
 advisors_bp = Blueprint("advisors", __name__, url_prefix="/api/advisors")
 
@@ -18,7 +18,7 @@ advisors_bp = Blueprint("advisors", __name__, url_prefix="/api/advisors")
 def get_advisors():
     try:
         with closing(get_db_connection()) as connection, closing(connection.cursor()) as cursor:
-            cursor.execute("""
+            cursor.execute(f"""
             select
                 a.advisor_id,
                 u.full_name,
@@ -26,7 +26,8 @@ def get_advisors():
                 a.specialization,
                 a.qualification,
                 a.experience_years,
-                coalesce((SELECT round(avg(rating),1) FROM review WHERE advisor_id=a.advisor_id), a.average_rating, 0) AS average_rating, a.institution, a.professional_title, a.bio
+                (SELECT round(avg(r.rating),1) FROM {CONSULTATION_REVIEWS} WHERE r.advisor_id=a.advisor_id) AS average_rating,
+                a.institution, a.professional_title, a.bio
             from advisor a
             join app_user u on u.user_id = a.advisor_id
             where u.role = 'advisor' and lower(u.status) = 'active'
@@ -311,19 +312,19 @@ def get_advisor_feedback(advisor_id):
             with connection.cursor() as cursor:
                 if not active_advisor(cursor, advisor_id):
                     return error_response('Advisor account not found.', 404)
-                cursor.execute("""SELECT count(*) AS total_reviews,
-                    count(DISTINCT student_id) AS students_reviewed,
-                    coalesce(round(avg(rating),1),0) AS average_rating,
-                    coalesce(round(100.0 * count(*) FILTER (WHERE rating >= 4)
+                cursor.execute(f"""SELECT count(*) AS total_reviews,
+                    count(DISTINCT r.student_id) AS students_reviewed,
+                    coalesce(round(avg(r.rating),1),0) AS average_rating,
+                    coalesce(round(100.0 * count(*) FILTER (WHERE r.rating >= 4)
                         / nullif(count(*),0),0),0) AS satisfaction_rate
-                    FROM review WHERE advisor_id=%s""", (advisor_id,))
+                    FROM {CONSULTATION_REVIEWS} WHERE r.advisor_id=%s""", (advisor_id,))
                 summary = cursor.fetchone()
-                cursor.execute('SELECT rating,count(*) AS total FROM review WHERE advisor_id=%s GROUP BY rating', (advisor_id,))
+                cursor.execute(f'SELECT r.rating,count(*) AS total FROM {CONSULTATION_REVIEWS} WHERE r.advisor_id=%s GROUP BY r.rating', (advisor_id,))
                 counts = {row['rating']: row['total'] for row in cursor.fetchall()}
                 distribution = [{'rating': rating, 'total': counts.get(rating, 0)} for rating in range(5, 0, -1)]
-                cursor.execute("""SELECT r.review_id,r.rating,r.comment,r.created_at,
+                cursor.execute(f"""SELECT r.review_id,r.rating,r.comment,r.created_at,
                     coalesce(u.full_name,'Student') AS student_name,s.education_level,s.field_of_study
-                    FROM review r LEFT JOIN student s ON s.student_id=r.student_id
+                    FROM {CONSULTATION_REVIEWS} LEFT JOIN student s ON s.student_id=r.student_id
                     LEFT JOIN app_user u ON u.user_id=r.student_id WHERE r.advisor_id=%s
                     ORDER BY r.created_at DESC NULLS LAST,r.review_id DESC LIMIT %s OFFSET %s""",
                     (advisor_id, page_size, (page - 1) * page_size))
@@ -331,11 +332,11 @@ def get_advisor_feedback(advisor_id):
                 for review in reviews:
                     if review['created_at']:
                         review['created_at'] = review['created_at'].isoformat() + '+08:00'
-                cursor.execute("""SELECT to_char(months.month,'YYYY-MM') AS month,
+                cursor.execute(f"""SELECT to_char(months.month,'YYYY-MM') AS month,
                     to_char(months.month,'Mon') AS label,count(r.review_id) AS total_reviews,
                     round(avg(r.rating),1) AS average_rating
                     FROM generate_series(%s::date - interval '5 months',%s::date,interval '1 month') AS months(month)
-                    LEFT JOIN review r ON r.advisor_id=%s AND r.created_at>=months.month
+                    LEFT JOIN ({CONSULTATION_REVIEWS}) ON r.advisor_id=%s AND r.created_at>=months.month
                         AND r.created_at<months.month+interval '1 month'
                     GROUP BY months.month ORDER BY months.month""", (month_start, month_start, advisor_id))
                 trend = cursor.fetchall()

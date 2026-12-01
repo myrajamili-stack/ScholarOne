@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from flask import Blueprint, current_app, jsonify, request
 
 from advisor_scheduling import malaysia_now
+from appointment_workflows import CONSULTATION_REVIEWS
 from db import get_db_connection
 from responses import error_response
 from security import advisor_access_required
@@ -53,17 +54,13 @@ def get_dashboard(advisor_id):
                     count(DISTINCT student_id) AS total_students
                     FROM appointment WHERE advisor_id = %s""", (now.date(), advisor_id))
                 summary = dict(cursor.fetchone())
-                cursor.execute("""SELECT count(*) AS total_reviews, round(avg(r.rating), 1) AS average_rating,
+                cursor.execute(f"""SELECT count(*) AS total_reviews, round(avg(r.rating), 1) AS average_rating,
                     ARRAY[count(*) FILTER (WHERE r.rating = 5),
                           count(*) FILTER (WHERE r.rating = 4),
                           count(*) FILTER (WHERE r.rating = 3),
                           count(*) FILTER (WHERE r.rating = 2),
                           count(*) FILTER (WHERE r.rating = 1)] AS rating_counts
-                    FROM review r JOIN appointment ap
-                      ON ap.appointment_id = r.appointment_id AND ap.advisor_id = r.advisor_id
-                      AND ap.student_id = r.student_id
-                    WHERE r.advisor_id = %s AND r.rating BETWEEN 1 AND 5
-                      AND ap.appointment_status = 'completed' AND ap.appointment_datetime IS NOT NULL""", (advisor_id,))
+                    FROM {CONSULTATION_REVIEWS} WHERE r.advisor_id = %s""", (advisor_id,))
                 reviews = dict(cursor.fetchone())
                 rating_counts = reviews.pop('rating_counts')
                 summary['average_rating'] = advisor['average_rating'] = reviews['average_rating']

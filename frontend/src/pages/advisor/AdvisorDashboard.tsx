@@ -202,7 +202,11 @@ function AdvisorDashboard() {
       </header>
 
       <section className="advisor-home-welcome">
-        <div><h1>{greeting()}, {fullName}! <span aria-hidden="true">👋</span></h1><p>Guide, support, and empower students<br className="advisor-home-hero-break" /> in their academic journey.<span className="advisor-home-underline" aria-hidden="true" /></p></div>
+        <div className="advisor-home-welcome-copy">
+          <span className="advisor-home-welcome-label"><AdvisorIcon name="graduation" />Academic Advisor Portal</span>
+          <h1>{greeting()}, {fullName}! <span aria-hidden="true">👋</span></h1>
+          <p>Guide, support, and empower students<br className="advisor-home-hero-break" /> in their academic journey.<span className="advisor-home-underline" aria-hidden="true" /></p>
+        </div>
         <div className="advisor-home-welcome-art"><img src="/images/advisor-dashboard-welcome.png" alt="" /></div>
       </section>
       {error && <div className="advisor-home-error" role="alert">{error}<button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry dashboard</button></div>}

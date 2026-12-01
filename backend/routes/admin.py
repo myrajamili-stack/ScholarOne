@@ -1,19 +1,15 @@
-import json
 from datetime import date, datetime, timezone
-from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, jsonify, request, g
-from subscription_entitlements import ACTIVE_ENTITLEMENT
 from psycopg2.errors import UniqueViolation, ForeignKeyViolation
 from account_deletion import has_linked_records
 from admin_user_profiles import COMMON_FIELDS, ROLE_FIELDS, validate_user_update
 
 from db import get_db_connection
-from admin_payment_reports import payment_report
 from notification_delivery import notify, notify_admins, change_application_status
 from responses import error_response, internal_error_response
+from scholarship_availability import malaysia_now, scholarship_deadline
 from security import admin_access_required
-from stripe_billing import billing_ready
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/admin")
 
@@ -278,6 +274,16 @@ def update_admin_user_status(user_id):
         return error_response("Unable to complete this administrator request. Please try again.", 500)
 
 
+def admin_scholarship_deadline(listing, now):
+    try:
+        deadline, instant = scholarship_deadline(listing)
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return None, False
+    if instant is not None:
+        return instant.isoformat(), now >= instant
+    return None, deadline is not None and deadline < now.date()
+
+
 @admin_bp.route("/scholarships", methods=["GET"])
 @admin_access_required
 def get_admin_scholarships():
@@ -323,6 +329,7 @@ def get_admin_scholarships():
                 s.category,
                 s.eligibility_criteria,
                 s.deadline,
+                s.import_metadata,
                 s.funding_type,
                 COALESCE(s.status, 'pending') AS status,
                 s.created_at,
@@ -344,6 +351,7 @@ def get_admin_scholarships():
                 s.category,
                 s.eligibility_criteria,
                 s.deadline,
+                s.import_metadata,
                 s.funding_type,
                 s.status,
                 s.created_at
@@ -361,6 +369,10 @@ def get_admin_scholarships():
             """
         )
         scholarships = cursor.fetchall()
+        now = malaysia_now()
+        for scholarship in scholarships:
+            scholarship["deadline_at"], scholarship["deadline_passed"] = admin_scholarship_deadline(scholarship, now)
+            scholarship.pop("import_metadata", None)
 
         summary = {
             "total_scholarships": summary_row["total_scholarships"] if summary_row else 0,
@@ -374,6 +386,54 @@ def get_admin_scholarships():
     except Exception as exc:
         return internal_error_response(exc)
     finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
+
+@admin_bp.route("/scholarships/<int:scholarship_id>", methods=["DELETE"])
+@admin_access_required
+def delete_admin_scholarship(scholarship_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or type(data.get("confirm_scholarship_id")) is not int or data["confirm_scholarship_id"] != scholarship_id:
+        return error_response("Confirm the listing before deleting it.", 400)
+
+    linked_error = "This scholarship has linked records and cannot be deleted."
+    connection = None
+    cursor = None
+    committed = False
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "select deadline, import_metadata from scholarship where scholarship_id = %s for update",
+            (scholarship_id,),
+        )
+        scholarship = cursor.fetchone()
+        if not scholarship:
+            return error_response("Scholarship listing not found.", 404)
+        _, deadline_passed = admin_scholarship_deadline(scholarship, malaysia_now())
+        if not deadline_passed:
+            return error_response("Only scholarships with a deadline that has passed can be deleted.", 409)
+        if has_linked_records(cursor, "scholarship", scholarship_id):
+            return error_response(linked_error, 409)
+
+        cursor.execute("delete from scholarship where scholarship_id = %s", (scholarship_id,))
+        cursor.execute(
+            "insert into audit_log (user_id, action, description) values (%s, %s, %s)",
+            (g.admin_id, "delete_scholarship", f"Scholarship {scholarship_id}"),
+        )
+        connection.commit()
+        committed = True
+        return jsonify(message="Scholarship deleted.", scholarship_id=scholarship_id)
+    except ForeignKeyViolation:
+        return error_response(linked_error, 409)
+    except Exception:
+        return error_response("Unable to delete this scholarship. No changes were saved. Please retry.", 503)
+    finally:
+        if connection and not committed:
+            connection.rollback()
         if cursor:
             cursor.close()
         if connection:
@@ -613,16 +673,6 @@ def get_admin_dashboard():
         """)
         applications = cursor.fetchone()
 
-        cursor.execute("""
-            select
-                count(*) as total_subscriptions,
-                count(*) filter (where lower(coalesce(subscription_status, 'active')) = 'active') as active,
-                count(*) filter (where lower(coalesce(subscription_status, 'active')) = 'pending') as pending,
-                count(*) filter (where lower(coalesce(subscription_status, 'active')) in ('inactive', 'expired', 'cancelled')) as inactive
-            from subscription
-        """)
-        subscription_summary = cursor.fetchone()
-        subscription_total = subscription_summary["total_subscriptions"] if subscription_summary else 0
         pathway_total = count_rows(cursor, "academic_pathway")
         quiz_total = count_rows(cursor, "quiz")
         report_total = count_rows(cursor, "report")
@@ -652,8 +702,6 @@ def get_admin_dashboard():
                 "users": users,
                 "scholarships": scholarships,
                 "applications": applications,
-                "subscriptions": subscription_total,
-                "subscription_summary": subscription_summary,
                 "academic_pathways": pathway_total,
                 "quizzes": quiz_total,
                 "reports": report_total,
@@ -709,129 +757,6 @@ def get_admin_pathways():
             connection.close()
 
 
-@admin_bp.route('/subscriptions', methods=['GET'])
-@admin_access_required
-def get_admin_subscriptions():
-    connection = None
-    cursor = None
-    try:
-        connection = get_db_connection()
-        cursor = connection.cursor()
-        cursor.execute("""
-            SELECT sub.subscription_id, sub.sponsor_id, sub.start_date, sub.end_date,
-                sub.stripe_subscription_id, sub.payment_status,
-                coalesce(sub.subscription_status, 'inactive') AS subscription_status,
-                coalesce(s.organization_name, u.full_name, 'Unknown provider') AS provider_name,
-                u.email AS provider_email, sp.plan_name, sp.price, sp.scholarship_limit,
-                CASE WHEN sub.stripe_subscription_id IS NOT NULL THEN (NOT sub.cancel_at_period_end)::text ELSE to_jsonb(sub)->>'auto_renew' END AS auto_renew,
-                (SELECT count(*) FROM scholarship listing WHERE listing.sponsor_id=sub.sponsor_id) AS listing_count
-            FROM subscription sub
-            LEFT JOIN sponsor s ON s.sponsor_id=sub.sponsor_id
-            LEFT JOIN app_user u ON u.user_id=sub.sponsor_id
-            LEFT JOIN subscription_plan sp ON sp.plan_id=sub.plan_id
-            ORDER BY sub.start_date DESC NULLS LAST, sub.subscription_id DESC
-        """)
-        subscriptions = cursor.fetchall()
-        for subscription in subscriptions:
-            for key in ('start_date', 'end_date'):
-                if subscription[key]:
-                    subscription[key] = subscription[key].isoformat()
-        cursor.execute("""
-            SELECT plan_id, plan_name, price, scholarship_limit, duration_month, is_active,
-                coalesce(to_jsonb(subscription_plan)->'benefits', 'null'::jsonb) AS benefits
-            FROM subscription_plan ORDER BY price, plan_id
-        """)
-        plans = cursor.fetchall()
-        cursor.execute(f"""
-            SELECT u.user_id AS sponsor_id, coalesce(s.organization_name, u.full_name) AS provider_name,
-                u.email AS provider_email, current_sub.subscription_id, current_sub.plan_id,
-                current_sub.start_date, current_sub.end_date,
-                coalesce(current_sub.subscription_status, 'free') AS subscription_status,
-                coalesce(current_sub.plan_name, free_plan.plan_name, 'Free') AS plan_name,
-                coalesce(current_sub.price, free_plan.price, 0) AS price,
-                coalesce(current_sub.scholarship_limit, free_plan.scholarship_limit, 3) AS scholarship_limit,
-                (SELECT count(*) FROM scholarship listing WHERE listing.sponsor_id=u.user_id) AS listing_count
-            FROM app_user u
-            LEFT JOIN sponsor s ON s.sponsor_id=u.user_id
-            LEFT JOIN LATERAL (
-                SELECT sub.subscription_id, sub.plan_id, sub.start_date, sub.end_date,
-                    sub.subscription_status, sp.plan_name, sp.price, sp.scholarship_limit
-                FROM subscription sub JOIN subscription_plan sp ON sp.plan_id=sub.plan_id
-                WHERE sub.sponsor_id=u.user_id AND {ACTIVE_ENTITLEMENT}
-                ORDER BY sub.start_date DESC NULLS LAST, sub.subscription_id DESC LIMIT 1
-            ) current_sub ON true
-            LEFT JOIN LATERAL (
-                SELECT plan_name, price, scholarship_limit FROM subscription_plan
-                WHERE lower(plan_name)='free' AND price=0 AND is_active ORDER BY plan_id LIMIT 1
-            ) free_plan ON true
-            WHERE u.role='sponsor' ORDER BY provider_name, u.user_id
-        """)
-        providers = cursor.fetchall()
-        for provider in providers:
-            for key in ('start_date', 'end_date'):
-                if provider[key]:
-                    provider[key] = provider[key].isoformat()
-        cursor.execute('''SELECT payment_id, invoice_number, plan_name, amount, currency,
-            payment_status, invoice_url, invoice_pdf, created_at, paid_at
-            FROM subscription_payment ORDER BY created_at DESC LIMIT 500''')
-        payments = cursor.fetchall()
-        cursor.execute("""SELECT coalesce(sum(amount), 0) AS revenue FROM subscription_payment
-            WHERE payment_status='paid' AND currency='myr'
-            AND paid_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Kuala_Lumpur') AT TIME ZONE 'Asia/Kuala_Lumpur'
-            AND paid_at < (date_trunc('month', now() AT TIME ZONE 'Asia/Kuala_Lumpur') + interval '1 month') AT TIME ZONE 'Asia/Kuala_Lumpur'""")
-        revenue = cursor.fetchone()['revenue']
-        return jsonify({
-            'subscriptions': subscriptions, 'providers': providers, 'plans': plans,
-            'payments_enabled': billing_ready(), 'monthly_revenue': revenue, 'payments': payments,
-        })
-    except Exception:
-        return error_response('Unable to load subscription records.', 500)
-    finally:
-        if cursor:
-            cursor.close()
-        if connection:
-            connection.close()
-
-
-@admin_bp.route('/subscription-plans/<int:plan_id>', methods=['PATCH'])
-@admin_access_required
-def update_admin_subscription_plan(plan_id):
-    from routes.admin_plans import validate_plan
-    try: price,limit,duration,benefits=validate_plan(request.get_json(silent=True))
-    except ValueError as error: return error_response(str(error),400)
-
-    connection = None
-    cursor = None
-    try:
-        connection = get_db_connection()
-        cursor = connection.cursor()
-        cursor.execute('SELECT plan_id,plan_name FROM subscription_plan WHERE plan_id=%s FOR UPDATE', (plan_id,))
-        original=cursor.fetchone()
-        if not original:
-            connection.rollback()
-            return error_response('Subscription plan not found.', 404)
-        if (original.get('plan_name','').lower()=='free') != (price==0):
-            return error_response('The Free plan must stay free, and paid plans must have a positive price.',400)
-        cursor.execute("""
-            UPDATE subscription_plan SET price=%s, scholarship_limit=%s, duration_month=%s, benefits=%s::jsonb
-            WHERE plan_id=%s
-            RETURNING plan_id, plan_name, price, scholarship_limit, duration_month, benefits
-        """, (price, limit, duration, json.dumps(benefits), plan_id))
-        plan = cursor.fetchone()
-        cursor.execute('insert into audit_log(user_id,action,description) values (%s,%s,%s)',(g.admin_id,'update_subscription_plan',f'Plan {plan_id}'))
-        connection.commit()
-        return jsonify({'plan': plan, 'message': 'Plan configuration saved.'})
-    except Exception:
-        if connection:
-            connection.rollback()
-        return error_response('Unable to save subscription plan configuration.', 500)
-    finally:
-        if cursor:
-            cursor.close()
-        if connection:
-            connection.close()
-
-
 @admin_bp.route("/reports", methods=["GET"])
 @admin_access_required
 def get_admin_reports():
@@ -868,13 +793,8 @@ def get_admin_reports():
             count(*) as count from application a join scholarship s on s.scholarship_id = a.scholarship_id
             left join sponsor sp on sp.sponsor_id = s.sponsor_id where """ + period("a.application_date", date_only=True) + " group by s.scholarship_id, s.title, sp.organization_name order by count desc, s.title limit 10", params)
         scholarships = cursor.fetchall()
-        cursor.execute(f"""select count(*) as active_subscriptions
-            from subscription sub join subscription_plan sp on sp.plan_id=sub.plan_id
-            where {ACTIVE_ENTITLEMENT}""")
-        active = cursor.fetchone()["active_subscriptions"]
-        payments=payment_report(cursor,period,params)
-        return jsonify({"payments": payments, "roles": roles, "categories": categories, "statuses": statuses,
-                        "trend": trend, "scholarships": scholarships, "active_subscriptions": active,
+        return jsonify({"roles": roles, "categories": categories, "statuses": statuses,
+                        "trend": trend, "scholarships": scholarships,
                         "generated_at": datetime.now(timezone.utc).isoformat(),
                         "start": start.isoformat() if start else None, "end": end.isoformat() if end else None})
     except Exception:

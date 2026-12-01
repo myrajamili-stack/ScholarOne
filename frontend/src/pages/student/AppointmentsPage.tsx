@@ -3,7 +3,7 @@ import AppointmentArtwork from "../../components/student/AppointmentArtwork";
 import "../../styles/student-appointments.css";
 import ProfileAvatar from "../../components/advisor/ProfileAvatar";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import api from "../../api/axios";
 import { getApiErrorMessage } from "../../utils/apiError";
 import StudentAppointmentReview from "../../components/StudentAppointmentReview";
@@ -46,9 +46,12 @@ function formatAppointment(value: string) {
   return new Intl.DateTimeFormat("en-MY", { timeZone: "Asia/Kuala_Lumpur", dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
 
-function AppointmentsPage() {
+function AppointmentsPage({ bookingPage = false }: { bookingPage?: boolean }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { advisorId } = useParams();
   const [searchParams] = useSearchParams();
-  const requestedAdvisorId = Number(searchParams.get("advisor"));
+  const requestedAdvisorId = Number(bookingPage ? advisorId : searchParams.get("advisor"));
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,7 +67,7 @@ function AppointmentsPage() {
   const [bookingError, setBookingError] = useState("");
   const [booking, setBooking] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(typeof location.state?.bookingMessage === "string" ? location.state.bookingMessage : "");
   const [refresh, setRefresh] = useState(0);
   const [findNext, setFindNext] = useState(false);
   const bookingPanel = useRef<HTMLElement>(null);
@@ -86,25 +89,15 @@ function AppointmentsPage() {
   }
 
   useEffect(() => {
-    if (selectedAdvisor) {
-      bookingPanel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-      bookingPanel.current?.focus({ preventScroll: true });
-    }
-  }, [selectedAdvisor]);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [bookingPage]);
+
+  useEffect(() => {
+    if (bookingPage && selectedAdvisor) bookingPanel.current?.focus({ preventScroll: true });
+  }, [bookingPage, selectedAdvisor]);
 
   function chooseAdvisor(advisor: Advisor, startBooking: boolean) {
-    setSelectedAdvisor(advisor);
-    setTopic("");
-    setStudentMessage("");
-    setDate(malaysiaDate());
-    setFindNext(startBooking);
-    setAvailability(null);
-    setSelectedSlot("");
-    setBookingError("");
-    setMessage("");
-    setRefresh((value) => value + 1);
-    bookingPanel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    bookingPanel.current?.focus({ preventScroll: true });
+    navigate(`/appointments/book/${advisor.advisor_id}${startBooking ? "" : "?availability=true"}`);
   }
 
   useEffect(() => {
@@ -117,10 +110,14 @@ function AppointmentsPage() {
         if (active) {
           setAdvisors(advisorResponse.data);
           const requestedAdvisor = advisorResponse.data.find((advisor) => advisor.advisor_id === requestedAdvisorId);
-          if (requestedAdvisor) {
+          if (requestedAdvisor && !bookingPage) {
+            navigate(`/appointments/book/${requestedAdvisor.advisor_id}`, { replace: true });
+          } else if (requestedAdvisor) {
             setSelectedAdvisor(requestedAdvisor);
             setDate(malaysiaDate());
-            setFindNext(true);
+            setFindNext(searchParams.get("availability") !== "true");
+          } else if (bookingPage) {
+            setError("This advisor is unavailable. Return to Appointments to choose another advisor.");
           }
           setAppointments(appointmentResponse.data);
         }
@@ -132,7 +129,7 @@ function AppointmentsPage() {
     }
     load();
     return () => { active = false; };
-  }, [requestedAdvisorId]);
+  }, [requestedAdvisorId, bookingPage, navigate, searchParams]);
 
   useEffect(() => {
     if (!selectedAdvisor) return;
@@ -188,13 +185,8 @@ function AppointmentsPage() {
       const savedAppointment = { ...response.data, advisor_name: selectedAdvisor.full_name };
       setAppointments((current) => [savedAppointment, ...current.filter((item) => item.appointment_id !== savedAppointment.appointment_id)]);
       setSelectedSlot("");
-      setMessage(`Appointment booked with ${selectedAdvisor.full_name} for ${formatAppointment(savedAppointment.appointment_datetime!)}. Status is pending advisor approval.`);
-      try {
-        const response = await api.get<Appointment[]>("/advisors/my-appointments");
-        setAppointments(response.data);
-      } catch {
-        // The successful booking response already supplies the saved appointment.
-      }
+      const bookingMessage = `Appointment booked with ${selectedAdvisor.full_name} for ${formatAppointment(savedAppointment.appointment_datetime!)}. Status is pending advisor approval.`;
+      navigate("/appointments", { replace: true, state: { bookingMessage } });
     } catch (error) {
       setBookingError(getApiErrorMessage(error, "Unable to request appointment."));
     } finally {
@@ -225,7 +217,9 @@ function AppointmentsPage() {
   }
 
   return (
-    <section className="student-appointments">
+    <section className={`student-appointments${bookingPage ? " sa-booking-page" : ""}`}>
+      {bookingPage && <Link className="sa-back-link" to="/appointments">← Back to Appointments</Link>}
+      {!bookingPage && <>
       <header className="sa-hero">
         <div className="sa-hero-copy">
           <p className="sa-eyebrow"><Icon name="appointment" />Advisor Consultation</p>
@@ -272,10 +266,6 @@ function AppointmentsPage() {
           </div>
         </section>
         <div className="sa-side-column">
-          <section className="sa-booking-banner">
-            <div><h2><Icon name="calendar" />Book an Appointment</h2><p>Choose an advisor, select a date and time, and get the guidance you need.</p><button type="button" disabled={booking} onClick={beginBooking}>Schedule Now <Icon name="chevron" /></button></div>
-            <AppointmentArtwork name="calendar" className="sa-banner-calendar" />
-          </section>
           <section className="sa-card sa-upcoming" aria-labelledby="sa-upcoming-title">
             <div className="sa-heading"><Icon name="clock" /><h2 id="sa-upcoming-title">Upcoming Appointments</h2><button className="sa-text-button" type="button" onClick={viewHistory}>View All <Icon name="chevron" /></button></div>
             {isLoading ? <p role="status">Loading appointments…</p> : error ? <p className="sa-error">Appointments could not be loaded. Please refresh to try again.</p> : upcoming.length === 0 ? <div className="sa-empty"><Icon name="calendar" /><p>Your next consultation will appear here.</p></div> : upcoming.slice(0, 2).map((appointment) => (
@@ -288,11 +278,11 @@ function AppointmentsPage() {
           </section>
         </div>
       </div>
-        <aside ref={bookingPanel} tabIndex={-1} hidden={!selectedAdvisor} className="sa-card sa-booking appointment-booking-panel" aria-label="Book an advisor appointment">
-          <button className="sa-close-booking" type="button" aria-label="Close booking panel" disabled={booking} onClick={() => {
-            setSelectedAdvisor(null);
-            advisorList.current?.focus({ preventScroll: true });
-          }}><Icon name="close" /></button>
+      </>}
+      {bookingPage && <>
+        {isLoading && <p role="status">Loading advisor…</p>}
+        {error && <p className="sa-notice sa-error" role="alert">{error}</p>}
+        <aside ref={bookingPanel} tabIndex={-1} hidden={!selectedAdvisor || !!error} className="sa-card sa-booking appointment-booking-panel" aria-label="Book an advisor appointment">
           <h2>{selectedAdvisor ? `Book with ${selectedAdvisor.full_name}` : "Book an Appointment"}</h2>
           <p>All times are in Malaysia time (Asia/Kuala_Lumpur). {availability ? `Each consultation lasts ${availability.slot_minutes} minutes.` : "Select an advisor to see their session length."}</p>
           {!selectedAdvisor && <p>Choose Book Appointment on an advisor’s profile, select an available time, then submit your booking.</p>}
@@ -338,7 +328,10 @@ function AppointmentsPage() {
               {availability.blocked_dates.length > 0 && <details><summary>Unavailable dates</summary><ul>{availability.blocked_dates.map((item) => <li key={item.date}>{item.date}{item.reason && ` — ${item.reason}`}</li>)}</ul></details>}
             </>}
           </>}
+          {bookingError && <p className="sa-notice sa-error" role="alert">{bookingError}</p>}
         </aside>
+      </>}
+      {!bookingPage && <>
       <section className="sa-card sa-history" ref={appointmentHistory} tabIndex={-1} aria-labelledby="sa-history-title">
         <div className="sa-heading"><Icon name="calendar" /><h2 id="sa-history-title">My Appointments</h2></div>
         {isLoading && <p role="status">Loading appointments…</p>}
@@ -362,6 +355,7 @@ function AppointmentsPage() {
         {selectedAppointment?.appointment_status === "completed" && <StudentAppointmentReview key={selectedAppointment.appointment_id} appointmentId={selectedAppointment.appointment_id} onSaved={() => setRefresh(value => value + 1)} />}
         <button className="ss-button" type="button" onClick={() => detailsDialog.current?.close()}>Done</button>
       </dialog>
+      </>}
     </section>
   );
 }

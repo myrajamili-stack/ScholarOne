@@ -2,7 +2,6 @@ import Icon, { type AdvisorIconName } from "../advisor/AdvisorIcon";
 
 export default function SponsorHeroArtwork({ page }: { page: string }) {
   const images: Record<string, string> = {
-    subscriptions: "/images/sponsor-dashboard-hero.png",
     messages: "/images/student-messages-hero.png",
   };
   const icons: Record<string, AdvisorIconName> = { statistics: "chart", appeals: "shield", settings: "settings" };

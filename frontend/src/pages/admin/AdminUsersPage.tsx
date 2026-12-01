@@ -352,12 +352,12 @@ function AdminUsersPage() {
     <div className="admin-page aum-page">
       {error && <div className="admin-alert" role="alert">{error}</div>}
       {success && <div className="aum-success" role="status">{success}</div>}
-      <section className="adh-metrics" aria-label="User account summary">
+      <section className="adh-metrics adh-metrics-accented" aria-label="User account summary">
         {([
           { label: "Total Accounts", value: summary.total_users, note: `${summary.active_users} active accounts`, icon: "users", color: "purple" },
-          { label: "Students", value: summary.students, note: "Student accounts", icon: "graduation", color: "blue" },
-          { label: "Providers", value: summary.sponsors, note: "Sponsorship providers", icon: "layers", color: "blue" },
-          { label: "Staff", value: summary.staff, note: "Advisors and administrators", icon: "shield", color: "purple" },
+          { label: "Students", value: summary.students, note: "Student accounts", icon: "graduation", color: "amber" },
+          { label: "Providers", value: summary.sponsors, note: "Sponsorship providers", icon: "layers", color: "green" },
+          { label: "Staff", value: summary.staff, note: "Advisors and administrators", icon: "shield", color: "pink" },
         ] as const).map((stat) => <article className={`adh-metric ${stat.color}`} key={stat.label}><span className="adh-icon"><Icon name={stat.icon} /></span><div><h2>{stat.label}</h2><strong>{loading ? "—" : stat.value}</strong><small>{stat.note}</small></div></article>)}
       </section>
 

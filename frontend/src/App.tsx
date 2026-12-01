@@ -12,6 +12,7 @@ import AppointmentsPage from "./pages/student/AppointmentsPage";
 import CalendarPage from "./pages/student/CalendarPage";
 import LoginPage from "./pages/student/LoginPage";
 import MessagesPage from "./pages/student/MessagesPage";
+import QuizAssessmentPage from "./pages/student/QuizAssessmentPage";
 import PathwayQuizPage from "./pages/student/PathwayQuizPage";
 import ProfilePage from "./pages/student/ProfilePage";
 import RegisterPage from "./pages/student/RegisterPage";
@@ -22,7 +23,6 @@ import AcademicPathwaysPage from "./pages/student/AcademicPathwaysPage";
 import AdminApplicationsPage from "./pages/admin/AdminApplicationsPage";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminPathwaysPage from "./pages/admin/AdminPathwaysPage";
-import AdminSubscriptionsPage from "./pages/admin/AdminSubscriptionsPage";
 import AdminScholarshipsPage from "./pages/admin/AdminScholarshipsPage";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
 import AdvisorAppointmentsPage from "./pages/advisor/AdvisorAppointmentsPage";
@@ -42,7 +42,6 @@ import SponsorMessagesPage from "./pages/sponsor/SponsorMessagesPage";
 import SponsorScholarshipsPage from "./pages/sponsor/SponsorScholarshipsPage";
 import SponsorSettingsPage from "./pages/sponsor/SponsorSettingsPage";
 import SponsorStatisticsPage from "./pages/sponsor/SponsorStatisticsPage";
-import SponsorSubscriptionsPage from "./pages/sponsor/SponsorSubscriptionsPage";
 
 function App() {
   return (
@@ -57,8 +56,11 @@ function App() {
           <Route path="/dashboard" element={<StudentDashboard />} />
           <Route path="/scholarships" element={<ScholarshipsPage />} />
           <Route path="/pathway-quiz" element={<PathwayQuizPage />} />
+          <Route path="/pathway-quiz/career-assessment" element={<QuizAssessmentPage />} />
+          <Route path="/pathway-quiz/advisor/:quizId" element={<QuizAssessmentPage />} />
           <Route path="/academic-pathways" element={<AcademicPathwaysPage />} />
-          <Route path="/appointments" element={<AppointmentsPage />} />
+          <Route path="/appointments/book/:advisorId" element={<AppointmentsPage key="booking" bookingPage />} />
+          <Route path="/appointments" element={<AppointmentsPage key="appointments" />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/reminders" element={<Navigate to="/calendar?section=reminders" replace />} />
           <Route path="/messages" element={<MessagesPage />} />
@@ -82,7 +84,7 @@ function App() {
           <Route path="/sponsor/add-scholarship" element={<SponsorAddScholarshipPage />} />
           <Route path="/sponsor/applications" element={<SponsorApplicationsPage />} />
           <Route path="/sponsor/statistics" element={<SponsorStatisticsPage />} />
-          <Route path="/sponsor/subscriptions" element={<SponsorSubscriptionsPage />} />
+          <Route path="/sponsor/subscriptions" element={<Navigate to="/sponsor/dashboard" replace />} />
           <Route path="/sponsor/appeals" element={<SponsorAppealsPage />} />
           <Route path="/sponsor/messages" element={<SponsorMessagesPage />} />
           <Route path="/sponsor/settings" element={<SponsorSettingsPage />} />
@@ -93,7 +95,7 @@ function App() {
           <Route path="/admin/scholarships" element={<AdminScholarshipsPage />} />
           <Route path="/admin/applications" element={<AdminApplicationsPage />} />
           <Route path="/admin/pathways" element={<AdminPathwaysPage />} />
-          <Route path="/admin/subscriptions" element={<AdminSubscriptionsPage />} />
+          <Route path="/admin/subscriptions" element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="/admin/reports" element={<AdminReportsPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
           <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />

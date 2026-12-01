@@ -97,6 +97,38 @@ export default function StudentDashboard() {
       <div className="ss-main-column">
         <ScholarshipRecommendations key={studentId} />
         <PathwayRecommendations key={`pathways-${studentId}`} />
+      </div>
+
+      <div className="ss-side-column">
+        {completion < 100 && <section className="ss-card ss-progress">
+          <h2><Icon name="trend" />Your Profile Progress</h2>
+          {loading ? <p role="status">Loading profile progress...</p>
+            : profile ? <div className="ss-progress-body">
+              <div className="ss-ring" role="progressbar" aria-label="Profile completion" aria-valuenow={completion}
+                aria-valuemin={0} aria-valuemax={100} style={{ background: `conic-gradient(#6245ff ${completion}%, #eee7ff 0)` }}>
+                <strong>{completion}%</strong>
+              </div>
+              <div>
+                <p>Complete your profile to get more relevant scholarship recommendations.</p>
+                <Link className="ss-button" to="/profile">Complete Profile</Link>
+              </div>
+            </div> : <Link className="ss-button" to="/profile">View Profile</Link>}
+        </section>}
+        <section className="ss-card ss-deadlines">
+          <div className="ss-heading"><h2><Icon name="calendar" />Upcoming Deadlines</h2><Link to="/calendar">View Calendar &#8250;</Link></div>
+          {remindersLoading ? <p role="status">Loading deadlines...</p>
+            : remindersError ? <p role="alert">{remindersError}</p>
+            : deadlines.length ? deadlines.map(item => (
+              <Link className="ss-deadline" to="/calendar?section=reminders" key={item.scholarship_id}>
+                <div><strong>{item.title}</strong><small>Application deadline</small></div>
+                <time dateTime={item.deadline_at || item.deadline}>
+                  <Icon name="calendar" />
+                  {dateLabel(item.deadline_at || item.deadline)}{item.deadline_at && ` at ${timeLabel(item.deadline_at)}`}
+                </time>
+              </Link>
+            )) : <div className="ss-empty"><Icon name="calendar" /><p>No upcoming deadline reminders.</p><Link to="/scholarships">Track a scholarship deadline &#8250;</Link></div>}
+        </section>
+        <section className="ss-card ss-quiz"><div><h2><Icon name="layers" />Pathway Quiz</h2><p>Discover suitable academic and career pathways based on your interests.</p><Link className="ss-button" to="/pathway-quiz">Take Quiz Now ›</Link></div><img src="/images/pathway-quizzes-empty.png" alt="Graduation checklist" /></section>
         <section className="ss-card ss-appointment">
           <div className="ss-heading"><h2><Icon name="calendar" />Upcoming Appointment</h2><Link to="/appointments">View All &#8250;</Link></div>
           {loading ? <p role="status">Loading appointments...</p>
@@ -113,38 +145,6 @@ export default function StudentDashboard() {
             </Link>
             : <div className="ss-empty"><p>Your next consultation will appear here.</p><Link className="ss-button" to="/appointments">Book an Appointment</Link></div>}
         </section>
-      </div>
-
-      <div className="ss-side-column">
-        <section className="ss-card ss-progress">
-          <h2><Icon name="trend" />Your Profile Progress</h2>
-          {loading ? <p role="status">Loading profile progress...</p>
-            : profile ? <div className="ss-progress-body">
-              <div className="ss-ring" role="progressbar" aria-label="Profile completion" aria-valuenow={completion}
-                aria-valuemin={0} aria-valuemax={100} style={{ background: `conic-gradient(#6245ff ${completion}%, #eee7ff 0)` }}>
-                <strong>{completion}%</strong>
-              </div>
-              <div>
-                <p>{completion === 100 ? "Your profile is complete. Keep it up to date for relevant opportunities." : "Complete your profile to get more relevant scholarship recommendations."}</p>
-                <Link className="ss-button" to="/profile">{completion === 100 ? "View Profile" : "Complete Profile"}</Link>
-              </div>
-            </div> : <Link className="ss-button" to="/profile">View Profile</Link>}
-        </section>
-        <section className="ss-card ss-deadlines">
-          <div className="ss-heading"><h2><Icon name="calendar" />Upcoming Deadlines</h2><Link to="/calendar">View Calendar &#8250;</Link></div>
-          {remindersLoading ? <p role="status">Loading deadlines...</p>
-            : remindersError ? <p role="alert">{remindersError}</p>
-            : deadlines.length ? deadlines.map(item => (
-              <Link className="ss-deadline" to="/calendar?section=reminders" key={item.scholarship_id}>
-                <div><strong>{item.title}</strong><small>Application deadline</small></div>
-                <time dateTime={item.deadline_at || item.deadline}>
-                  <Icon name="calendar" />
-                  {dateLabel(item.deadline_at || item.deadline)}{item.deadline_at && ` at ${timeLabel(item.deadline_at)}`}
-                </time>
-              </Link>
-            )) : <div className="ss-empty"><Icon name="calendar" /><p>No upcoming deadline reminders.</p><Link to="/scholarships">Track a scholarship deadline &#8250;</Link></div>}
-        </section>
-        <section className="ss-card ss-quiz"><div><h2><Icon name="layers" />Pathway Quiz</h2><p>Discover suitable academic and career pathways based on your interests.</p><Link className="ss-button" to="/pathway-quiz">Take Quiz Now ›</Link></div><img src="/images/pathway-quizzes-empty.png" alt="Graduation checklist" /></section>
       </div>
     </div>
   </div>;

@@ -24,7 +24,7 @@ class ProviderRegistrationTests(unittest.TestCase):
         self.assertIn('pending administrator verification', response.json['message'])
         calls = cursor.execute.call_args_list
         self.assertEqual(calls[1].args[1][-1], 'pending')
-        self.assertEqual(calls[2].args[1][-1], 'free')
+        self.assertNotIn('subscription_status', calls[2].args[0])
         self.assertIn('notification', calls[3].args[0])
         connect.return_value.commit.assert_called_once()
 
@@ -74,9 +74,9 @@ class ProviderRegistrationTests(unittest.TestCase):
     @patch('routes.sponsors.get_db_connection')
     def test_approved_provider_reaches_workspace(self, sponsor_connect, connect):
         connect.return_value.cursor.return_value.__enter__.return_value.fetchone.return_value = {'status':'active'}
-        sponsor_connect.return_value.cursor.return_value.fetchone.side_effect = [{'sponsor_id':7}, None]
+        sponsor_connect.return_value.cursor.return_value.fetchone.return_value = {'sponsor_id':7}
         response = self.client.get('/api/sponsors/7/settings',headers=self.headers)
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(response.json["subscription_plan_name"])
+        self.assertEqual(response.json, {"sponsor": {"sponsor_id": 7}})
 
 if __name__ == '__main__': unittest.main()

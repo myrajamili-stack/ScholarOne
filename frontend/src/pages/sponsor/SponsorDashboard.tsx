@@ -1,6 +1,4 @@
-import SubscriptionBilling from "../../components/sponsor/SubscriptionBilling";
 import Icon from "../../components/advisor/AdvisorIcon";
-import AppointmentArtwork from "../../components/student/AppointmentArtwork";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import api from "../../api/axios";
@@ -30,10 +28,6 @@ type ApplicationTrendItem = {
 };
 
 type SponsorDashboardData = {
-  sponsor: {
-    organization_name: string;
-    subscription_status: string;
-  };
   summary: {
     total_scholarships: number;
     active_scholarships: number;
@@ -41,13 +35,6 @@ type SponsorDashboardData = {
     rejected_scholarships: number;
     total_applications: number;
     total_views: number;
-  };
-  subscription: {
-    plan_name: string;
-    scholarship_limit: number;
-    used_scholarships: number;
-    status: string;
-    end_date?: string | null;
   };
   scholarships: SponsorScholarship[];
   application_trend: ApplicationTrendItem[];
@@ -108,12 +95,6 @@ function SponsorDashboard() {
     loadDashboard();
   }, [sponsorId, retry]);
 
-  useEffect(() => {
-    const refresh = () => setRetry(value => value + 1);
-    window.addEventListener("scholarone-billing-updated", refresh);
-    return () => window.removeEventListener("scholarone-billing-updated", refresh);
-  }, []);
-
   const maxTrendValue = Math.max(0, ...(dashboard?.application_trend || []).map((item) => Number(item.total || 0)));
 
   if (isLoading) {
@@ -132,17 +113,13 @@ function SponsorDashboard() {
     );
   }
 
-  const scholarshipLimit = Number(dashboard.subscription.scholarship_limit || 3);
-  const usedScholarships = Number(dashboard.subscription.used_scholarships || 0);
-  const usagePercentage = scholarshipLimit > 0 ? Math.min((usedScholarships / scholarshipLimit) * 100, 100) : 0;
-
   return (
     <div className="sponsor-page">
       <section className="sponsor-hero">
         <div>
           <p className="sponsor-kicker"><Icon name="home" />Provider Workspace</p>
           <h2>Manage Your Scholarship Programs</h2>
-          <span>Track scholarship listings, student applications, subscription usage, and provider updates in one place.</span>
+          <span>Track scholarship listings, student applications, and provider updates in one place.</span>
         </div>
         <img className="sph-hero-art" src="/images/sponsor-dashboard-hero.png" alt="" />
         <Link className="sponsor-hero-action" to="/sponsor/add-scholarship">
@@ -168,12 +145,6 @@ function SponsorDashboard() {
           <p>Total Views</p>
           <strong>{dashboard.summary.total_views}</strong>
           <small>Views tracking is not available yet</small>
-        </article>
-        <article className="sponsor-stat-card pink">
-          <span><Icon name="layers" /></span>
-          <p>Plan</p>
-          <strong>{dashboard.subscription.plan_name || dashboard.sponsor.subscription_status}</strong>
-          <small>Renewal: {formatDate(dashboard.subscription.end_date)}</small>
         </article>
       </section>
 
@@ -205,36 +176,6 @@ function SponsorDashboard() {
             </div>
           )}
         </article>
-
-        <aside className="sponsor-side-stack">
-          <Link className="sponsor-add-button" to="/sponsor/add-scholarship">
-            + Add New Scholarship
-          </Link>
-
-          <article className="sponsor-panel subscription-panel">
-            <div className="sponsor-panel-header">
-              <div>
-                <p className="sponsor-kicker"><Icon name="layers" />Subscription Usage</p>
-                <h2>
-                  {usedScholarships} / {scholarshipLimit} Scholarships Used
-                </h2>
-              </div>
-            </div>
-            <div className="sponsor-progress" role="progressbar" aria-label="Scholarship slots used" aria-valuemin={0} aria-valuemax={scholarshipLimit} aria-valuenow={Math.min(usedScholarships, scholarshipLimit)}>
-              <span style={{ width: `${usagePercentage}%` }} />
-            </div>
-            <div className="sponsor-upgrade-box">
-              <AppointmentArtwork name="calendar" className="sph-slots-art" />
-              <strong>{usedScholarships >= scholarshipLimit ? "Limit reached" : "Available slots"}</strong>
-              <p>
-                {usedScholarships >= scholarshipLimit
-                  ? "Upgrade your plan to advertise more scholarships."
-                  : `${Math.max(scholarshipLimit - usedScholarships, 0)} scholarship slot(s) remaining on this plan.`}
-              </p>
-              <Link to="/sponsor/subscriptions">Manage Plan <Icon name="chevron" /></Link>
-            </div>
-          </article>
-        </aside>
 
         {dashboard.scholarships.length > 0 && <article className="sponsor-panel program-panel">
           <div className="sponsor-panel-header">
@@ -306,7 +247,6 @@ function SponsorDashboard() {
           </article>
         </aside>}
       </section>
-      <SubscriptionBilling />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-from datetime import date,timedelta
+from datetime import date, datetime, timedelta
 from unittest import TestCase
 from unittest.mock import MagicMock,patch
 from app import create_app
@@ -54,45 +54,110 @@ class AdminNamespaceTests(TestCase):
         self.assertFalse(response.data)
 
 
-class PlanLifecycleTests(TestCase):
+class AdminStatusTests(TestCase):
     def setUp(self):
         self.enterContext(patch('security.verify_active_account',return_value=None))
         self.client=create_app().test_client()
         self.headers={'Authorization':'Bearer '+issue_access_token({'user_id':1,'role':'admin'})}
-        self.connection=MagicMock(); self.cursor=self.connection.cursor.return_value.__enter__.return_value
-        self.enterContext(patch('routes.admin_plans.get_db_connection',return_value=self.connection))
-        self.payload=dict(plan_name='Research Plan',price='29.00',scholarship_limit=5,duration_month=1,benefits=['Analytics'])
-
-    def test_create_plan_saves_audit_and_normalizes_name(self):
-        self.cursor.fetchone.side_effect=[None,{'plan_id':9,'plan_name':'Research Plan'}]
-        response=self.client.post('/api/admin/subscription-plans',headers=self.headers,json=self.payload)
-        self.assertEqual(response.status_code,201,response.json)
-        self.assertIn('audit_log',self.cursor.execute.call_args.args[0])
-
-    def test_duplicate_name_returns_conflict(self):
-        self.cursor.fetchone.return_value={'plan_id':9}
-        self.assertEqual(self.client.post('/api/admin/subscription-plans',headers=self.headers,json=self.payload).status_code,409)
-        self.assertFalse(any('insert into subscription_plan' in call.args[0] for call in self.cursor.execute.call_args_list))
-
-    def test_invalid_or_free_plan_creation_is_denied(self):
-        for changed in [{'price':0},{'plan_name':'Free'},{'price':'NaN'},{'price':True},{'duration_month':2},{'scholarship_limit':0}]:
-            self.assertEqual(self.client.post('/api/admin/subscription-plans',headers=self.headers,json={**self.payload,**changed}).status_code,400)
-        self.cursor.execute.assert_not_called()
-
-    def test_archive_and_restore_never_change_subscriptions_or_payments(self):
-        for active in [False,True]:
-            self.cursor.fetchone.side_effect=[{'plan_name':'Research Plan'},{'plan_id':9,'is_active':active}]
-            response=self.client.patch('/api/admin/subscription-plans/9/availability',headers=self.headers,json={'is_active':active})
-            self.assertEqual(response.status_code,200,response.json)
-        queries=[call.args[0] for call in self.cursor.execute.call_args_list]
-        self.assertFalse(any('update subscription set' in query or 'delete ' in query for query in queries))
-
-    def test_free_plan_cannot_be_archived(self):
-        self.cursor.fetchone.return_value={'plan_name':'Free'}
-        self.assertEqual(self.client.patch('/api/admin/subscription-plans/9/availability',headers=self.headers,json={'is_active':False}).status_code,409)
 
     def test_admin_cannot_disable_itself(self):
         self.assertEqual(self.client.patch('/api/admin/users/1/status',headers=self.headers,json={'status':'disabled'}).status_code,403)
+
+
+class AdminScholarshipDeletionTests(TestCase):
+    def setUp(self):
+        self.enterContext(patch("security.verify_active_account", return_value=None))
+        self.enterContext(patch("routes.admin.malaysia_now", return_value=datetime.fromisoformat("2026-12-01T10:30:00+08:00")))
+        self.connect = self.enterContext(patch("routes.admin.get_db_connection"))
+        self.has_links = self.enterContext(patch("routes.admin.has_linked_records", return_value=False))
+        self.connection = self.connect.return_value
+        self.cursor = self.connection.cursor.return_value
+        self.client = create_app().test_client()
+        self.headers = {"Authorization": "Bearer " + issue_access_token({"user_id": 1, "role": "admin"})}
+        self.url = "/api/admin/scholarships/17"
+
+    def test_listing_flags_manageable_deadlines_without_exposing_metadata(self):
+        self.cursor.fetchone.return_value = None
+        self.cursor.fetchall.return_value = [
+            {"deadline": None, "import_metadata": {"deadline_at": "2026-12-01T02:30:00Z", "source_notes": "private"}},
+            {"deadline": date(2026, 12, 1), "import_metadata": {}},
+            {"deadline": date(2026, 11, 30), "import_metadata": {}},
+        ]
+        response = self.client.get("/api/admin/scholarships", headers=self.headers)
+        self.assertEqual(response.status_code, 200)
+        rows = response.json["scholarships"]
+        self.assertEqual([item["deadline_passed"] for item in rows], [True, False, True])
+        self.assertEqual(rows[0]["deadline_at"], "2026-12-01T10:30:00+08:00")
+        self.assertNotIn("import_metadata", rows[0])
+
+    def test_expired_listing_is_locked_removed_and_audited(self):
+        self.cursor.fetchone.return_value = {"deadline": date(2026, 11, 30)}
+        response = self.client.delete(self.url, headers=self.headers, json={"confirm_scholarship_id": 17})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("for update", self.cursor.execute.call_args_list[0].args[0])
+        self.has_links.assert_called_once_with(self.cursor, "scholarship", 17)
+        self.assertEqual(self.cursor.execute.call_args_list[1].args, ("delete from scholarship where scholarship_id = %s", (17,)))
+        self.assertEqual(self.cursor.execute.call_args.args[1], (1, "delete_scholarship", "Scholarship 17"))
+        self.connection.commit.assert_called_once()
+
+    def test_missing_future_unconfirmed_or_invalid_deadlines_preserve_listing(self):
+        rows = [
+            (None, 404),
+            ({"deadline": date(2026, 12, 1)}, 409),
+            ({"deadline": date(2026, 11, 30), "import_metadata": {"deadline_at": "2026-12-01T10:31:00+08:00"}}, 409),
+            ({"deadline": None, "import_metadata": {"declared_closed": True}}, 409),
+            ({"deadline": date(2026, 11, 30), "import_metadata": {"deadline_at": "invalid"}}, 409),
+        ]
+        for row, status in rows:
+            with self.subTest(row=row):
+                self.cursor.execute.reset_mock()
+                self.cursor.fetchone.return_value = row
+                response = self.client.delete(self.url, headers=self.headers, json={"confirm_scholarship_id": 17})
+                self.assertEqual(response.status_code, status)
+                self.cursor.execute.assert_called_once()
+        self.has_links.assert_not_called()
+        self.connection.commit.assert_not_called()
+
+    def test_linked_records_block_deletion_even_at_exact_cutoff(self):
+        self.cursor.fetchone.return_value = {"deadline": None, "import_metadata": {"deadline_at": "2026-12-01T10:30:00"}}
+        self.has_links.return_value = True
+        response = self.client.delete(self.url, headers=self.headers, json={"confirm_scholarship_id": 17})
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("linked records", response.json["error"])
+        self.cursor.execute.assert_called_once()
+        self.connection.commit.assert_not_called()
+        self.connection.rollback.assert_called_once()
+
+    def test_delete_requires_confirmation_before_database_access(self):
+        response = self.client.delete(self.url, headers=self.headers, json={"confirm_scholarship_id": 19})
+        self.assertEqual(response.status_code, 400)
+        self.connect.assert_not_called()
+
+
+class RetiredSubscriptionTests(TestCase):
+    @patch('security.verify_active_account', return_value=None)
+    @patch('db.get_db_connection')
+    def test_old_subscription_and_billing_endpoints_are_unavailable(self, get_db_connection, verify_account):
+        client = create_app().test_client()
+        admin = {'Authorization': 'Bearer ' + issue_access_token({'user_id': 1, 'role': 'admin'})}
+        provider = {'Authorization': 'Bearer ' + issue_access_token({'user_id': 7, 'role': 'sponsor'})}
+        routes = (
+            ('GET', '/api/admin/subscriptions', admin),
+            ('POST', '/api/admin/subscription-plans', admin),
+            ('PATCH', '/api/admin/subscription-plans/1', admin),
+            ('PATCH', '/api/admin/subscription-plans/1/availability', admin),
+            ('GET', '/api/sponsors/7/subscriptions', provider),
+            ('POST', '/api/sponsors/7/subscriptions', provider),
+            ('GET', '/api/sponsors/7/billing', provider),
+            ('POST', '/api/sponsors/7/billing/checkout', provider),
+            ('POST', '/api/sponsors/7/billing/portal', provider),
+            ('POST', '/api/sponsors/7/billing/refresh', provider),
+            ('POST', '/api/billing/stripe/webhook', {}),
+        )
+        for method, path, headers in routes:
+            with self.subTest(method=method, path=path):
+                self.assertEqual(client.open(path, method=method, headers=headers).status_code, 404)
+        get_db_connection.assert_not_called()
 
 
 class ExtendedProfileValidationTests(TestCase):

@@ -204,16 +204,14 @@ def register():
                     sponsor_id,
                     organization_name,
                     organization_type,
-                    website,
-                    subscription_status
+                    website
                 )
-                values (%s, %s, %s, %s, %s)
+                values (%s, %s, %s, %s)
             """, (
                 user_id,
                 data.get("organization_name"),
                 data.get("organization_type"),
                 data.get("website"),
-                "free",
             ))
         elif role == "advisor":
             cursor.execute("""

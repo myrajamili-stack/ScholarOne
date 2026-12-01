@@ -14,8 +14,6 @@ type AdminDashboardData = {
     users: CountGroup;
     scholarships: CountGroup;
     applications: CountGroup;
-    subscriptions: number;
-    subscription_summary?: CountGroup;
     academic_pathways: number;
     quizzes: number;
     reports: number;
@@ -42,7 +40,6 @@ const emptyDashboard: AdminDashboardData = {
     users: {},
     scholarships: {},
     applications: {},
-    subscriptions: 0,
     academic_pathways: 0,
     quizzes: 0,
     reports: 0,
@@ -131,12 +128,10 @@ function AdminDashboard() {
   const users = data.summary.users;
   const scholarships = data.summary.scholarships;
   const applications = data.summary.applications;
-  const subscriptionSummary = data.summary.subscription_summary || {};
   const totalApplications = Number(applications.total_applications || 0);
   const approvedApplications = Number(applications.approved || 0);
   const pendingApplications = Number(applications.pending || 0);
   const rejectedApplications = Number(applications.rejected || 0);
-  const pendingSubscriptions = Number(subscriptionSummary.pending || 0);
   const appealsAwaitingReview = Number(scholarships.appeals || 0);
   const totalUsers = Number(users.total_users || 0);
   const roleDistributionStyle = {
@@ -169,7 +164,6 @@ function AdminDashboard() {
   const pendingItems = [
     { label: "Scholarship Submissions", count: Number(scholarships.pending || 0), path: "/admin/scholarships?status=pending", icon: "layers" },
     { label: "Student Applications", count: pendingApplications, path: "/admin/applications?status=pending", icon: "users" },
-    { label: "Subscription Requests", count: pendingSubscriptions, path: "/admin/subscriptions", icon: "layers" },
   ] as const;
   const pendingTotal = pendingItems.reduce((total, item) => total + item.count, 0);
   const otherApplications = Math.max(0, totalApplications - approvedApplications - rejectedApplications - pendingApplications);
@@ -209,7 +203,6 @@ function AdminDashboard() {
           { label: "Total Users", value: totalUsers, note: `${formatNumber(users.active_users)} active accounts`, path: "/admin/users", icon: "users", color: "purple" },
           { label: "Scholarships", value: scholarships.total_scholarships, note: `${formatNumber(scholarships.pending)} pending approval`, path: "/admin/scholarships", icon: "layers", color: "amber" },
           { label: "Applications", value: totalApplications, note: `${pendingApplications} waiting for review`, path: "/admin/applications", icon: "quiz", color: "blue" },
-          { label: "Subscriptions", value: data.summary.subscriptions, note: `${formatNumber(subscriptionSummary.active)} active plan records`, path: "/admin/subscriptions", icon: "layers", color: "green" },
         ] as const).map((metric) => <Link className={`adh-metric ${metric.color}`} to={metric.path} key={metric.label}>
           <span className="adh-icon"><Icon name={metric.icon} /></span>
           <div><h2>{metric.label}</h2><strong>{formatNumber(metric.value)}</strong><small>{metric.note}</small></div>

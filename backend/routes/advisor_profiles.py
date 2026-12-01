@@ -8,6 +8,7 @@ from psycopg2.errors import UniqueViolation
 from db import get_db_connection
 from security import advisor_access_required
 from advisor_scheduling import read_schedule
+from appointment_workflows import CONSULTATION_REVIEWS
 from responses import error_response
 
 profiles_bp = Blueprint('advisor_profiles', __name__, url_prefix='/api/advisors')
@@ -71,13 +72,17 @@ def validate_profile(data):
 
 
 def read_profile(cursor, advisor_id):
-    cursor.execute('''SELECT u.user_id AS advisor_id, u.full_name, u.email, u.phone_number, u.profile_picture, u.status,
+    cursor.execute(f'''SELECT u.user_id AS advisor_id, u.full_name, u.email, u.phone_number, u.profile_picture, u.status,
         coalesce(a.specialization, '') AS specialization, coalesce(a.qualification, '') AS qualification,
         a.experience_years, coalesce(a.institution, '') AS institution,
         coalesce(a.professional_title, '') AS professional_title, coalesce(a.bio, '') AS bio,
-        coalesce((SELECT round(avg(rating),1) FROM review WHERE advisor_id=u.user_id), a.average_rating, 0) AS average_rating,
+        ratings.average_rating, ratings.review_count,
         (SELECT count(DISTINCT student_id) FROM appointment WHERE advisor_id=u.user_id) AS students_guided
         FROM app_user u LEFT JOIN advisor a ON a.advisor_id=u.user_id
+        LEFT JOIN LATERAL (
+            SELECT round(avg(r.rating),1) AS average_rating, count(*) AS review_count
+            FROM {CONSULTATION_REVIEWS} WHERE r.advisor_id=u.user_id
+        ) ratings ON true
         WHERE u.user_id=%s AND u.role='advisor' AND coalesce(u.status,'active')='active' ''', (advisor_id,))
     profile = cursor.fetchone()
     if profile:
